@@ -2,818 +2,468 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Despliegue Proxmox VE a Citrix 9:16 — Personaje Animado</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Despliegue Proxmox VE + Citrix VDI — Flujo Interactivo</title>
 <style>
-:root{
-  color-scheme:dark;
-  --bg:#050505;
-  --cyan:#00f0ff;
-  --cyan-soft:#75fbff;
-  --green:#4ade80;
-  --orange:#fb923c;
-  --amber:#fbbf24;
-  --red:#f87171;
-}
-*{box-sizing:border-box}
-html,body{
-  width:100%;
-  height:100%;
-  margin:0;
-  padding:0;
-  overflow:hidden;
-  background:#050505;
-  touch-action:manipulation;
-}
-body{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-  -webkit-font-smoothing:antialiased;
-  -moz-osx-font-smoothing:grayscale;
-}
-#scene{
-  display:block;
-  width:100vw;
-  height:100vh;
-  background:#050505;
-  shape-rendering:geometricPrecision;
-  text-rendering:geometricPrecision;
-  user-select:none;
-  -webkit-user-select:none;
-}
+  :root {
+    color-scheme: dark;
+    --bg: #050505;
+    --cyan: #00f0ff;
+    --cyan-soft: #75fbff;
+    --green: #4ade80;
+    --orange: #fb923c;
+    --amber: #fbbf24;
+  }
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: var(--bg);
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  }
+  #scene {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    background: var(--bg);
+  }
+  text {
+    text-rendering: geometricPrecision;
+  }
 
-/* Cúmulos y estados */
-.cluster{cursor:pointer;outline:none}
-.cluster:focus .halo{stroke:#d9ffff;stroke-width:2.5}
-.cluster .halo{
-  fill:#06161b;
-  stroke:#1a4752;
-  stroke-width:1.2;
-  opacity:.88;
-  transition:fill .35s,stroke .35s,opacity .35s,filter .35s;
-}
-.cluster .core{
-  fill:#2c5963;
-  transition:fill .3s,filter .3s;
-}
-.cluster .ring{
-  fill:none;
-  stroke:#1a4752;
-  stroke-width:1;
-  opacity:.78;
-  transition:stroke .3s,opacity .3s;
-}
-.cluster.active .halo{
-  fill:#003c45;
-  stroke:var(--cyan);
-  opacity:1;
-  filter:url(#cyanGlow);
-}
-.cluster.active .core{
-  fill:#c4fdff;
-  filter:url(#cyanGlow);
-}
-.cluster.active .ring{
-  stroke:var(--cyan);
-  opacity:1;
-}
-.cluster.working .halo{
-  fill:#006b78;
-  stroke:#a4fcff;
-  stroke-width:2.2;
-  filter:url(#hardGlow);
-}
-.cluster.working .core{
-  fill:#ffffff;
-  filter:url(#hardGlow);
-}
-.cluster.working .ring{
-  stroke:#00f0ff;
-  stroke-width:2;
-  filter:url(#hardGlow);
-}
+  /* Cúmulos */
+  .cluster {
+    cursor: pointer;
+    outline: none;
+  }
+  .cluster .halo {
+    fill: #04151a;
+    stroke: #163d47;
+    stroke-width: 1.4;
+    opacity: 0.85;
+    transition: fill 0.45s, stroke 0.45s, opacity 0.45s;
+  }
+  .cluster .ring {
+    fill: none;
+    stroke: #194752;
+    stroke-width: 1.1;
+    opacity: 0.75;
+    transition: stroke 0.45s, opacity 0.45s;
+  }
+  .cluster .core {
+    fill: #27535e;
+    transition: fill 0.4s;
+  }
+  .cluster.active .halo {
+    fill: #003942;
+    stroke: var(--cyan);
+    opacity: 1;
+    filter: url(#cyanGlow);
+  }
+  .cluster.active .ring {
+    stroke: var(--cyan);
+    opacity: 1;
+  }
+  .cluster.active .core {
+    fill: #c6feff;
+    filter: url(#cyanGlow);
+  }
+  .cluster.working .halo {
+    fill: #006270;
+    stroke: #a8fdff;
+    stroke-width: 2.2;
+    filter: url(#hardGlow);
+  }
+  .cluster.working .ring {
+    stroke: var(--cyan);
+    stroke-width: 2;
+    filter: url(#hardGlow);
+  }
+  .cluster.working .core {
+    fill: #ffffff;
+    filter: url(#hardGlow);
+  }
+  .cluster.blocked .halo {
+    fill: #3b2304;
+    stroke: var(--amber);
+    stroke-width: 2.2;
+    filter: url(#amberGlow);
+  }
+  .cluster.blocked .ring {
+    stroke: var(--amber);
+    stroke-width: 1.8;
+  }
+  .cluster.blocked .core {
+    fill: var(--amber);
+  }
 
-/* Destello de advertencia ámbar/rojo al intentar saltar dependencia */
-.cluster.blocked .halo{
-  fill:#3a120a;
-  stroke:var(--amber);
-  stroke-width:2.2;
-  opacity:1;
-  filter:url(#amberGlow);
-}
-.cluster.blocked .ring{
-  stroke:var(--red);
-  stroke-width:1.8;
-  opacity:1;
-}
-.cluster.blocked .core{
-  fill:var(--amber);
-  filter:url(#amberGlow);
-}
+  .satellite {
+    fill: var(--cyan);
+    stroke: #c5ffff;
+    stroke-width: 0.7;
+    opacity: 0.9;
+    filter: url(#cyanGlow);
+  }
+  .satellite-ray {
+    stroke: var(--cyan);
+    stroke-width: 1;
+    opacity: 0;
+    filter: url(#cyanGlow);
+    transition: opacity 0.25s;
+  }
+  .cluster.working .satellite-ray {
+    opacity: 0.9;
+  }
 
-/* Satélites y rayos */
-.satellite{
-  fill:#00f0ff;
-  stroke:#c5ffff;
-  stroke-width:.7;
-  opacity:.95;
-  filter:url(#cyanGlow);
-  transition:cx .12s linear,cy .12s linear,r .2s ease;
-}
-.satellite-ray{
-  stroke:#00f0ff;
-  stroke-width:1;
-  opacity:0;
-  filter:url(#cyanGlow);
-  transition:opacity .25s;
-}
-.cluster.working .satellite-ray{opacity:.92}
-.cluster.blocked .satellite{
-  fill:var(--amber);
-  stroke:#fef3c7;
-  filter:url(#amberGlow);
-}
+  /* Etiquetas de fase */
+  .phase-title {
+    fill: #89aeb7;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-anchor: middle;
+    transition: fill 0.35s;
+  }
+  .cluster.active .phase-title,
+  .cluster.working .phase-title {
+    fill: #e4feff;
+  }
+  .cluster.blocked .phase-title {
+    fill: var(--amber);
+  }
+  .phase-status {
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: 0.9px;
+    text-anchor: middle;
+  }
 
-/* Textos nítidos por fase */
-.cluster-label{
-  display:block;
-  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-  font-size:10px;
-  font-weight:700;
-  letter-spacing:.07em;
-  fill:#5d95a0;
-  user-select:none;
-  pointer-events:none;
-  text-rendering:geometricPrecision;
-  transition:fill .3s ease,filter .3s ease;
-}
-.cluster.active .cluster-label{
-  fill:#bdfcff;
-}
-.cluster.working .cluster-label{
-  fill:#ffffff;
-  filter:url(#cyanGlow);
-}
-.cluster.blocked .cluster-label{
-  fill:#fde68a;
-}
+  /* Enlaces de energía permanentes */
+  .energy-base {
+    stroke: var(--cyan);
+    stroke-width: 2.4;
+    fill: none;
+    opacity: 0.85;
+    filter: url(#hardGlow);
+  }
+  .energy-pulse {
+    stroke: #d4ffff;
+    stroke-width: 1.2;
+    fill: none;
+    stroke-dasharray: 8 15;
+    stroke-linecap: round;
+    filter: url(#hardGlow);
+    animation: energyFlow 1s linear infinite;
+  }
+  @keyframes energyFlow {
+    to { stroke-dashoffset: -46; }
+  }
 
-.cluster-substatus{
-  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
-  font-size:8.6px;
-  font-weight:700;
-  letter-spacing:.04em;
-  fill:var(--orange);
-  opacity:0;
-  user-select:none;
-  pointer-events:none;
-  text-rendering:geometricPrecision;
-  transition:opacity .22s ease,fill .22s ease;
-}
-.cluster.working .cluster-substatus{
-  opacity:0;
-}
-.cluster.completed:not(.blocked) .cluster-substatus{
-  opacity:1;
-  fill:var(--green);
-}
-.cluster.blocked .cluster-substatus{
-  opacity:1;
-  fill:var(--amber);
-}
+  /* HUD Central */
+  #hudOverlay {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  #hudOverlay.visible {
+    opacity: 1;
+  }
+  .step-text {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+  .step-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 800;
+  }
 
-/* Indicador nítido superior de fase activa (sin botones ni barras) */
-.phase-title{
-  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-  font-size:13px;
-  font-weight:700;
-  letter-spacing:.16em;
-  fill:#528993;
-  text-anchor:middle;
-  user-select:none;
-  pointer-events:none;
-  text-rendering:geometricPrecision;
-  transition:fill .3s ease;
-}
-.phase-title.lit{
-  fill:#00f0ff;
-  filter:url(#cyanGlow);
-}
-.phase-title.done{
-  fill:var(--green);
-  filter:url(#cyanGlow);
-}
-.phase-title.warn{
-  fill:var(--amber);
-  filter:url(#amberGlow);
-}
-.phase-sub{
-  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
-  font-size:9.8px;
-  font-weight:600;
-  letter-spacing:.1em;
-  fill:#3a6c76;
-  text-anchor:middle;
-  user-select:none;
-  pointer-events:none;
-  text-rendering:geometricPrecision;
-  transition:fill .3s ease;
-}
-.phase-sub.lit{
-  fill:#8cfaff;
-}
-.phase-sub.done{
-  fill:#86efac;
-}
-.phase-sub.warn{
-  fill:#fcd34d;
-}
-
-/* Marca de agua técnica central en el fondo del diagrama */
-.center-watermark-main{
-  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-  font-size:20px;
-  font-weight:800;
-  letter-spacing:.24em;
-  fill:#0e3842;
-  fill-opacity:.72;
-  stroke:#00f0ff;
-  stroke-width:.35;
-  stroke-opacity:.22;
-  text-anchor:middle;
-  dominant-baseline:middle;
-  user-select:none;
-  pointer-events:none;
-  text-rendering:geometricPrecision;
-}
-.center-watermark-sub{
-  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
-  font-size:8.2px;
-  font-weight:700;
-  letter-spacing:.32em;
-  fill:#134854;
-  fill-opacity:.65;
-  text-anchor:middle;
-  dominant-baseline:middle;
-  user-select:none;
-  pointer-events:none;
-  text-rendering:geometricPrecision;
-}
-
-/* Enlaces de energía permanentes entre fases */
-.energy-base{
-  stroke:#00f0ff;
-  stroke-width:2.4;
-  fill:none;
-  opacity:.82;
-  filter:url(#hardGlow);
-}
-.energy-pulse{
-  stroke:#c9ffff;
-  stroke-width:1.2;
-  fill:none;
-  stroke-dasharray:9 17;
-  stroke-linecap:round;
-  filter:url(#hardGlow);
-  animation:energyFlow 1.05s linear infinite;
-}
-@keyframes energyFlow{to{stroke-dashoffset:-52}}
-
-/* Ventana HUD central tipo diagrama de flujo superpuesta en (270, 480) */
-#flowHud{
-  opacity:0;
-  pointer-events:none;
-  transition:opacity .24s ease;
-}
-#flowHud.visible{
-  opacity:1;
-}
-.hud-frame{
-  fill:#050505;
-  fill-opacity:.96;
-  stroke:#00f0ff;
-  stroke-width:1.2;
-}
-.hud-corner{
-  fill:none;
-  stroke:#75fbff;
-  stroke-width:2.2;
-}
-.hud-header-bg{
-  fill:#081c22;
-}
-.hud-divider{
-  stroke:#123842;
-  stroke-width:1;
-}
-.hud-kicker{
-  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
-  font-size:8.8px;
-  font-weight:700;
-  letter-spacing:.14em;
-  fill:#00f0ff;
-}
-.hud-title{
-  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-  font-size:12px;
-  font-weight:700;
-  letter-spacing:.05em;
-  fill:#f8fafc;
-}
-.flow-track{
-  stroke:#1e293b;
-  stroke-width:2;
-  stroke-linecap:round;
-}
-.flow-segment{
-  stroke:#1e293b;
-  stroke-width:2.3;
-  stroke-linecap:round;
-  transition:stroke .25s ease;
-}
-.flow-segment.running{
-  stroke:var(--orange);
-}
-.flow-segment.done{
-  stroke:var(--green);
-}
-.step-node{
-  fill:#050505;
-  stroke:#64748b;
-  stroke-width:1.8;
-  transition:stroke .25s ease,fill .25s ease;
-}
-.step-row.running .step-node{
-  fill:#2a1405;
-  stroke:var(--orange);
-}
-.step-row.done .step-node{
-  fill:#062814;
-  stroke:var(--green);
-}
-.step-badge{
-  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
-  font-size:10px;
-  font-weight:700;
-  letter-spacing:.03em;
-  fill:#64748b;
-  transition:fill .25s ease;
-}
-.step-row.running .step-badge{
-  fill:var(--orange);
-}
-.step-row.done .step-badge{
-  fill:var(--green);
-}
-.step-text{
-  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-  font-size:10.4px;
-  font-weight:500;
-  fill:#64748b;
-  transition:fill .25s ease;
-}
-.step-row.running .step-text{
-  fill:#ffffff;
-}
-.step-row.done .step-text{
-  fill:#cbd5e1;
-}
-
-/* Globo de diálogo flotante sobre el personaje con emoji 💬 */
-#characterSpeech{
-  opacity:0;
-  pointer-events:none;
-  transition:opacity .2s ease;
-}
-#characterSpeech.visible{
-  opacity:1;
-}
-.speech-box{
-  fill:#091116;
-  fill-opacity:.97;
-  stroke:var(--amber);
-  stroke-width:1.4;
-  filter:url(#amberGlow);
-}
-.speech-tail{
-  fill:#091116;
-  stroke:var(--amber);
-  stroke-width:1.3;
-  stroke-linejoin:round;
-}
-#characterSpeech.success .speech-box{
-  stroke:var(--green);
-  filter:url(#cyanGlow);
-}
-#characterSpeech.success .speech-tail{
-  stroke:var(--green);
-}
-#characterSpeech.success .speech-text{
-  fill:#dcfce7;
-}
-.speech-text{
-  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
-  font-size:10.5px;
-  font-weight:700;
-  letter-spacing:.02em;
-  fill:#fef3c7;
-  text-anchor:middle;
-  dominant-baseline:middle;
-  user-select:none;
-  pointer-events:none;
-  text-rendering:geometricPrecision;
-}
-
-/* Estilos del personaje animado estilo caricatura de cómic con brillo cian sutil */
-#engineerCharacter{
-  filter:url(#cyanSubtle);
-}
-#engineerCharacter.alert{
-  filter:url(#amberGlow);
-}
-#engineerCharacter.complete{
-  filter:url(#cyanGlow);
-}
-.toon-outline{
-  stroke:#12161d;
-  stroke-width:2.1;
-  stroke-linecap:round;
-  stroke-linejoin:round;
-}
-.toon-outline-thin{
-  stroke:#12161d;
-  stroke-width:1.45;
-  stroke-linecap:round;
-  stroke-linejoin:round;
-}
-.toon-skin{
-  fill:url(#skinGrad);
-}
-.toon-skin-shade{
-  fill:#b88360;
-  opacity:.52;
-}
-.toon-bomber{
-  fill:url(#bomberGrad);
-}
-.toon-bomber-rib{
-  fill:#19263d;
-}
-.toon-tee{
-  fill:url(#teeGrad);
-}
-.toon-jeans{
-  fill:url(#jeansGrad);
-}
-.toon-sneaker{
-  fill:#5f6772;
-}
-.toon-sneaker-sole{
-  fill:#e5e7eb;
-}
-.toon-hair-beard{
-  fill:#3a2c24;
-}
-.work-beam{
-  stroke:#00f0ff;
-  stroke-width:2;
-  stroke-dasharray:5 6;
-  stroke-linecap:round;
-  opacity:0;
-  filter:url(#cyanGlow);
-  transition:opacity .2s ease;
-  animation:beamPulse .65s linear infinite;
-}
-.work-beam.active{
-  opacity:.92;
-}
-@keyframes beamPulse{
-  to{stroke-dashoffset:-22}
-}
+  /* Globo flotante del personaje */
+  #speechBubble {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  #speechBubble.visible {
+    opacity: 1;
+  }
 </style>
 </head>
 <body>
-<svg id="scene" viewBox="0 0 540 960" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Despliegue de infraestructura Proxmox VE hacia Citrix Virtual Apps and Desktops animado por personaje con cazadora bomber azul marino">
-<defs>
-  <radialGradient id="skinGrad" cx="40%" cy="30%">
-    <stop offset="0%" stop-color="#e5b38f"/>
-    <stop offset=".68%" stop-color="#cf9974"/>
-    <stop offset="100%" stop-color="#b47e5a"/>
-  </radialGradient>
-  <linearGradient id="bomberGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#2e446b"/>
-    <stop offset="55%" stop-color="#243656"/>
-    <stop offset="100%" stop-color="#19263d"/>
-  </linearGradient>
-  <linearGradient id="teeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-    <stop offset="0%" stop-color="#b6bbc2"/>
-    <stop offset="100%" stop-color="#949aa3"/>
-  </linearGradient>
-  <linearGradient id="jeansGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-    <stop offset="0%" stop-color="#29455c"/>
-    <stop offset="100%" stop-color="#1b3042"/>
-  </linearGradient>
-  <filter id="cyanSubtle" x="-60%" y="-60%" width="220%" height="220%">
-    <feDropShadow dx="0" dy="0" stdDeviation="3.2" flood-color="#00f0ff" flood-opacity="0.34"/>
-  </filter>
-  <filter id="cyanGlow" x="-150%" y="-150%" width="400%" height="400%">
-    <feGaussianBlur stdDeviation="3.5" result="blur"/>
-    <feMerge>
-      <feMergeNode in="blur"/>
-      <feMergeNode in="SourceGraphic"/>
-    </feMerge>
-  </filter>
-  <filter id="hardGlow" x="-200%" y="-200%" width="500%" height="500%">
-    <feGaussianBlur stdDeviation="6.5" result="blur"/>
-    <feMerge>
-      <feMergeNode in="blur"/>
-      <feMergeNode in="SourceGraphic"/>
-    </feMerge>
-  </filter>
-  <filter id="amberGlow" x="-180%" y="-180%" width="460%" height="460%">
-    <feGaussianBlur stdDeviation="4.5" result="blur"/>
-    <feMerge>
-      <feMergeNode in="blur"/>
-      <feMergeNode in="SourceGraphic"/>
-    </feMerge>
-  </filter>
-</defs>
 
-<!-- Fondo negro puro #050505 para grabación limpia -->
-<rect width="540" height="960" fill="#050505"/>
+<svg id="scene" viewBox="0 0 540 960" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Despliegue Proxmox VE y Citrix VDI">
+  <defs>
+    <filter id="cyanGlow" x="-150%" y="-150%" width="400%" height="400%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="hardGlow" x="-200%" y="-200%" width="500%" height="500%">
+      <feGaussianBlur stdDeviation="6.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="amberGlow" x="-150%" y="-150%" width="400%" height="400%">
+      <feGaussianBlur stdDeviation="4.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <radialGradient id="beamGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#00f0ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
 
-<!-- Indicador superior nítido de fase y proceso activo -->
-<text id="phaseStatus" class="phase-title" x="270" y="56">PROXMOX VE → CITRIX VDI</text>
-<text id="phaseDetail" class="phase-sub" x="270" y="75">PIPELINE DE INFRAESTRUCTURA · 00 / 08</text>
+  <!-- Fondo puro #050505 -->
+  <rect width="540" height="960" fill="#050505"/>
 
-<!-- Red estructural simétrica en proporción vertical 9:16 -->
-<g id="network" fill="none" stroke="#0d2932" stroke-width="1" opacity=".85">
-  <path d="M270 175 L425 295 L445 480 L425 665 L270 785 L115 665 L95 480 L115 295 Z"/>
-  <path d="M270 175 V785 M95 480 H445 M115 295 L425 665 M425 295 L115 665"/>
-</g>
+  <!-- Cabecera minimalista de estado -->
+  <g id="topBanner" transform="translate(270 52)">
+    <text id="bannerMain" x="0" y="0" fill="#00f0ff" font-size="12" font-weight="800" letter-spacing="2" text-anchor="middle" filter="url(#cyanGlow)">INICIANDO DESPLIEGUE</text>
+    <text id="bannerSub" x="0" y="18" fill="#547a84" font-size="9.5" font-weight="700" letter-spacing="1.5" text-anchor="middle">CICLO 01 · PROXMOX VE + CITRIX VDI</text>
+  </g>
 
-<!-- Marca de agua central de fondo en (270, 480) detrás de los cúmulos, el personaje y el HUD -->
-<g id="centerWatermark" transform="translate(270 480)" aria-hidden="true">
-  <circle cx="0" cy="0" r="88" fill="none" stroke="#0d313b" stroke-width=".9" stroke-dasharray="3 7" opacity=".7"/>
-  <text class="center-watermark-main" x="0" y="-6">PROXMOX + CITRIX</text>
-  <text class="center-watermark-sub" x="0" y="15">INFRASTRUCTURE PIPELINE</text>
-</g>
+  <!-- Marca de agua central PROXMOX + CITRIX -->
+  <g id="centerWatermark" transform="translate(270 480)">
+    <circle r="112" fill="none" stroke="#0d2a33" stroke-width="1" stroke-dasharray="4 6"/>
+    <circle r="86" fill="none" stroke="#0a2027" stroke-width="0.8"/>
+    <text x="0" y="-8" fill="#0d313b" stroke="#00f0ff" stroke-opacity="0.16" stroke-width="0.6" font-size="17" font-weight="900" letter-spacing="3.5" text-anchor="middle">PROXMOX</text>
+    <text x="0" y="9" fill="#00f0ff" fill-opacity="0.22" font-size="13" font-weight="800" letter-spacing="2" text-anchor="middle">+</text>
+    <text x="0" y="27" fill="#0d313b" stroke="#00f0ff" stroke-opacity="0.16" stroke-width="0.6" font-size="17" font-weight="900" letter-spacing="3.5" text-anchor="middle">CITRIX</text>
+  </g>
 
-<!-- Enlaces energéticos cian permanentes -->
-<g id="energyLinks"></g>
+  <!-- Líneas base de la red octogonal vertical (9:16) -->
+  <g id="network" fill="none" stroke="#0b262e" stroke-width="1.1" opacity="0.85">
+    <polygon points="270,175 415,270 445,480 415,690 270,795 125,690 95,480 125,270"/>
+    <line x1="270" y1="175" x2="270" y2="795"/>
+    <line x1="95" y1="480" x2="445" y2="480"/>
+    <line x1="125" y1="270" x2="415" y2="690"/>
+    <line x1="415" y1="270" x2="125" y2="690"/>
+  </g>
 
-<!-- Pulso cian de aprovisionamiento proyectado desde la mano derecha al cúmulo activo -->
-<g id="workBeamLayer" pointer-events="none">
-  <line id="workBeamOuter" class="work-beam" x1="270" y1="480" x2="270" y2="480"/>
-  <circle id="workBeamSpark" cx="270" cy="480" r="3.5" fill="#c4fdff" opacity="0" filter="url(#hardGlow)"/>
-</g>
+  <!-- Enlaces energéticos activos -->
+  <g id="energyLinks"></g>
 
-<!-- 8 Cúmulos con identificadores técnicos reales -->
-<g id="clusters"></g>
+  <!-- Cúmulos de fases -->
+  <g id="clusters"></g>
 
-<!-- Personaje animado vectorial de cuerpo entero fiel a 1000471648.jpg -->
-<g id="engineerCharacter" transform="translate(270 480)">
-  <!-- Sombra elíptica de contacto en el suelo -->
-  <ellipse id="charShadow" cx="0" cy="36" rx="22" ry="6.2" fill="#00f0ff" fill-opacity=".14" stroke="#00f0ff" stroke-width=".6" stroke-opacity=".28"/>
+  <!-- Ventana HUD Central tipo Diagrama de Flujo -->
+  <g id="hudOverlay" transform="translate(270 480)">
+    <rect x="-152" y="-84" width="304" height="168" rx="6" fill="#041116" fill-opacity="0.94" stroke="#00f0ff" stroke-width="1.3" filter="url(#cyanGlow)"/>
+    <!-- Esquinas técnicas -->
+    <path d="M-152 -70 V-84 H-136 M136 -84 H152 V-70 M-152 70 V84 H-136 M136 84 H152 V70" fill="none" stroke="#9cfdff" stroke-width="2.2"/>
+    
+    <text id="hudCycle" x="-134" y="-61" fill="#4f8e9c" font-size="8.5" font-weight="700" letter-spacing="1.4">CICLO 01 · PROCESOS REALES</text>
+    <text id="hudTitle" x="-134" y="-43" fill="#ffffff" font-size="12" font-weight="800" letter-spacing="0.8">01 · PROXMOX VE</text>
+    <line x1="-134" y1="-32" x2="134" y2="-32" stroke="#123d47" stroke-width="1"/>
 
-  <!-- Grupo articulado del cuerpo (aplica rebote vertical y orientación horizontal) -->
-  <g id="charBodyRig">
-    <!-- Pierna izquierda / trasera (vaqueros azul oscuro + zapatilla gris pizarra con cordones y suela blanca) -->
-    <g id="charLegBack">
-      <!-- Muslo -->
-      <path class="toon-jeans toon-outline-thin" d="M-8 10 L-1.5 10 L-2 22 L-8.5 22 Z"/>
-      <!-- Rodilla y pantorrilla -->
-      <g id="charShinBack" transform="translate(-5.2 21.5)">
-        <path class="toon-jeans toon-outline-thin" d="M-3.2 0 L3.2 0 L2.7 10.5 L-3.1 10.5 Z"/>
-        <!-- Zapatilla deportiva gris pizarra con cordones y suela blanca -->
-        <path class="toon-sneaker toon-outline-thin" d="M-3.6 10 H5.8 C7.8 10 9.2 11.2 9.4 13 H-3.6 Z"/>
-        <path d="M1.2 10.4 L3.4 11.8 M3.2 10.4 L1.2 11.8 M4.4 10.6 L6.2 12" stroke="#ffffff" stroke-width="1.15" stroke-linecap="round"/>
-        <rect class="toon-sneaker-sole" x="-3.8" y="12.7" width="13.4" height="2" rx=".9"/>
-      </g>
+    <!-- Línea vertical de flujo que conecta los 3 sub-procesos -->
+    <line id="flowTrackBase" x1="-122" y1="-10" x2="-122" y2="54" stroke="#1b434d" stroke-width="2"/>
+    <line id="flowTrackProgress" x1="-122" y1="-10" x2="-122" y2="-10" stroke="#4ade80" stroke-width="2.2"/>
+
+    <!-- Sub-proceso 1 -->
+    <g id="stepRow0" transform="translate(-122 -10)">
+      <circle id="stepDot0" cx="0" cy="0" r="4.5" fill="#091d24" stroke="#476973" stroke-width="1.6"/>
+      <text id="stepBadge0" class="step-badge" x="14" y="3.5" fill="#6b858c">[ -- ]</text>
+      <text id="stepLabel0" class="step-text" x="56" y="3.5" fill="#89a6ad">Instalación Bare-Metal Debian/PVE</text>
     </g>
 
-    <!-- Brazo izquierdo / trasero con manga de bomber azul marino y puño elástico -->
-    <g id="charArmBack" transform="translate(-6 -8)">
-      <path class="toon-bomber toon-outline-thin" d="M-3.5 -1 C-1.5 -3 2.5 -2 3 1 L2.2 10 L-4.2 10 Z"/>
-      <g id="charBackForearm" transform="translate(-1 9.5)">
-        <path class="toon-bomber toon-outline-thin" d="M-3 0 L3 0 L2.6 8 L-2.6 8 Z"/>
-        <rect class="toon-bomber-rib toon-outline-thin" x="-2.7" y="7.5" width="5.4" height="2.4" rx=".8"/>
-        <path class="toon-skin toon-outline-thin" d="M-2.2 9.8 C-2.5 12.2 -1.2 14.2 0.8 14 C2.4 13.8 2.8 11.8 2.1 9.8 Z"/>
-      </g>
+    <!-- Sub-proceso 2 -->
+    <g id="stepRow1" transform="translate(-122 22)">
+      <circle id="stepDot1" cx="0" cy="0" r="4.5" fill="#091d24" stroke="#476973" stroke-width="1.6"/>
+      <text id="stepBadge1" class="step-badge" x="14" y="3.5" fill="#6b858c">[ -- ]</text>
+      <text id="stepLabel1" class="step-text" x="56" y="3.5" fill="#89a6ad">Configuración Kernel &amp; IOMMU</text>
     </g>
 
-    <!-- Torso: Camiseta interior gris claro (#a6abb3) + Cazadora Bomber azul marino (#243656) abierta -->
-    <g id="charTorso">
-      <!-- Camiseta gris claro visible en el centro -->
-      <path class="toon-tee toon-outline-thin" d="M-6.5 -12.5 Q0 -10.5 6.5 -12.5 L7.5 10.5 L-7.5 10.5 Z"/>
-      <!-- Pliegue sutil de la camiseta -->
-      <path d="M-1.5 -3 Q1 1 -1 6" stroke="#7c828c" stroke-width="1" fill="none" stroke-linecap="round"/>
+    <!-- Sub-proceso 3 -->
+    <g id="stepRow2" transform="translate(-122 54)">
+      <circle id="stepDot2" cx="0" cy="0" r="4.5" fill="#091d24" stroke="#476973" stroke-width="1.6"/>
+      <text id="stepBadge2" class="step-badge" x="14" y="3.5" fill="#6b858c">[ -- ]</text>
+      <text id="stepLabel2" class="step-text" x="56" y="3.5" fill="#89a6ad">Repositorios Enterprise &amp; Certs</text>
+    </g>
+  </g>
 
-      <!-- Panel izquierdo de la bomber azul marino -->
-      <path class="toon-bomber toon-outline" d="M-9.5 -12 C-6.5 -13.5 -4.2 -13.2 -3.3 -12 L-3.6 9.5 L-10.2 9.5 C-10.8 3 -10.6 -5 -9.5 -12 Z"/>
-      <!-- Panel derecho de la bomber azul marino -->
-      <path class="toon-bomber toon-outline" d="M9.5 -12 C6.5 -13.5 4.2 -13.2 3.3 -12 L3.6 9.5 L10.2 9.5 C10.8 3 10.6 -5 9.5 -12 Z"/>
+  <!-- Personaje Humano Animado (fiel a 1000471648.jpg) -->
+  <g id="characterRoot" transform="translate(270 480)">
+    <!-- Sombra en el suelo -->
+    <ellipse cx="0" cy="40" rx="18" ry="5" fill="#000000" opacity="0.65"/>
+    <ellipse cx="0" cy="40" rx="14" ry="3.5" fill="#00f0ff" opacity="0.16"/>
 
-      <!-- Cremallera metálica plateada en ambos bordes abiertos -->
-      <line x1="-3.3" y1="-11.5" x2="-3.6" y2="9.5" stroke="#cbd5e1" stroke-width="1.15"/>
-      <line x1="3.3" y1="-11.5" x2="3.6" y2="9.5" stroke="#cbd5e1" stroke-width="1.15"/>
-      <!-- Tirador metálico de la cremallera en el borde inferior -->
-      <rect x="-4.4" y="8.6" width="1.6" height="3.2" rx=".5" fill="#e2e8f0" stroke="#334155" stroke-width=".5"/>
-
-      <!-- Bolsillos laterales diagonales de la bomber -->
-      <line x1="-8.2" y1="2.2" x2="-6.4" y2="6.4" stroke="#141e30" stroke-width="1.4" stroke-linecap="round"/>
-      <line x1="8.2" y1="2.2" x2="6.4" y2="6.4" stroke="#141e30" stroke-width="1.4" stroke-linecap="round"/>
-
-      <!-- Cintura elástica acanalada de la bomber -->
-      <path class="toon-bomber-rib toon-outline-thin" d="M-10.2 8.8 H-3.5 V11.4 H-9.8 Z"/>
-      <path class="toon-bomber-rib toon-outline-thin" d="M3.5 8.8 H10.2 L9.8 11.4 H3.5 Z"/>
-
-      <!-- Cuello acanalado de la bomber -->
-      <path class="toon-bomber-rib toon-outline-thin" d="M-5.8 -14.2 C-3.5 -12.6 3.5 -12.6 5.8 -14.2 L6.6 -11.6 C3.6 -10.5 -3.6 -10.5 -6.6 -11.6 Z"/>
+    <!-- Haz de aprovisionamiento cian (visible al trabajar en un cúmulo) -->
+    <g id="workBeam" opacity="0">
+      <circle cx="0" cy="-16" r="24" fill="url(#beamGrad)"/>
+      <line x1="12" y1="-16" x2="26" y2="-28" stroke="#00f0ff" stroke-width="1.8" stroke-linecap="round" filter="url(#hardGlow)"/>
+      <circle cx="26" cy="-28" r="3" fill="#ffffff" filter="url(#hardGlow)"/>
     </g>
 
-    <!-- Cuello -->
-    <rect class="toon-skin toon-outline-thin" x="-4.2" y="-18" width="8.4" height="5.5" rx="2.2"/>
-
-    <!-- Pierna derecha / delantera (vaqueros azul oscuro + zapatilla gris pizarra con cordones y suela blanca) -->
-    <g id="charLegFront">
-      <!-- Muslo -->
-      <path class="toon-jeans toon-outline-thin" d="M-1.5 10 L7.5 10 L7 22 L-1 22 Z"/>
-      <!-- Costura lateral del pantalón -->
-      <line x1="3.2" y1="11.5" x2="3.2" y2="21" stroke="#385b78" stroke-width=".9"/>
-      <!-- Rodilla y pantorrilla -->
-      <g id="charShinFront" transform="translate(3 21.5)">
-        <path class="toon-jeans toon-outline-thin" d="M-3.3 0 L3.5 0 L3.1 10.5 L-3.1 10.5 Z"/>
-        <!-- Zapatilla deportiva gris pizarra con cordones blancos cruzados y suela blanca -->
-        <path class="toon-sneaker toon-outline-thin" d="M-3.5 10 H7.5 C9.6 10 11.2 11.2 11.4 13 H-3.5 Z"/>
-        <path d="M2.2 10.4 L4.6 11.8 M4.4 10.4 L2.2 11.8 M5.8 10.5 L7.8 12 M7.6 10.5 L5.8 12" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round"/>
-        <rect class="toon-sneaker-sole" x="-3.7" y="12.7" width="15.3" height="2.1" rx=".9"/>
-      </g>
-    </g>
-
-    <!-- Cabeza y rostro fieles a 1000471648.jpg (cabello muy rapado perfilado, barba recortada, sin gafas) -->
-    <g id="charHead" transform="translate(0.5 -32)">
-      <!-- Orejas -->
-      <ellipse class="toon-skin toon-outline-thin" cx="-13.6" cy="1.2" rx="3.1" ry="4.8"/>
-      <ellipse class="toon-skin toon-outline-thin" cx="13.4" cy="1.2" rx="2.9" ry="4.6"/>
-
-      <!-- Contorno facial ovalado proporcionado -->
-      <path class="toon-skin toon-outline" d="M-13 -3 C-13 -14.5 -7.5 -20 0 -20 C7.5 -20 13 -14.5 13 -3 C13 6.5 8.5 13.5 0 14.5 C-8.5 13.5 -13 6.5 -13 -3 Z"/>
-
-      <!-- Cabello corto muy rapado con línea frontal bien definida -->
-      <path class="toon-hair-beard" d="M-12.5 -4.5 C-12.6 -14.5 -7.2 -19.5 0 -19.5 C7.2 -19.5 12.6 -14.5 12.5 -4.5 C11.6 -8 10.6 -11.5 8.8 -13.2 C6.2 -15.2 -6.2 -15.2 -8.8 -13.2 C-10.6 -11.5 -11.6 -8 -12.5 -4.5 Z"/>
-      <path d="M-11.8 -6 C-10.5 -11 -7.5 -13.8 0 -13.8 C7.5 -13.8 10.5 -11 11.8 -6" stroke="#261c17" stroke-width="1.2" fill="none"/>
-
-      <!-- Sombra facial cálida sutil -->
-      <path class="toon-skin-shade" d="M4.5 -1 C8.5 -1 11 2.5 10.2 6.5 C8.5 9.5 5.5 11.2 2.5 11 C4.2 7.5 4.8 3.5 4.5 -1 Z"/>
-
-      <!-- Cejas oscuras pobladas bien definidas -->
-      <path d="M-8.5 -6.2 C-6.2 -7.7 -3.2 -7.5 -1.6 -6.3" stroke="#241a15" stroke-width="2.1" stroke-linecap="round" fill="none"/>
-      <path d="M2.2 -6.3 C3.8 -7.5 6.8 -7.7 9.1 -6.2" stroke="#241a15" stroke-width="2.1" stroke-linecap="round" fill="none"/>
-
-      <!-- Ojos marrones expresivos (sin gafas) -->
-      <g id="charEyes">
-        <ellipse cx="-4.8" cy="-3.2" rx="2.7" ry="2.3" fill="#ffffff"/>
-        <circle cx="-4.3" cy="-3.2" r="1.55" fill="#3b2214"/>
-        <circle cx="-3.8" cy="-3.7" r=".6" fill="#ffffff"/>
-
-        <ellipse cx="5.4" cy="-3.2" rx="2.7" ry="2.3" fill="#ffffff"/>
-        <circle cx="5.9" cy="-3.2" r="1.55" fill="#3b2214"/>
-        <circle cx="6.4" cy="-3.7" r=".6" fill="#ffffff"/>
+    <!-- Grupo articulado del cuerpo (se voltea horizontalmente según dirección) -->
+    <g id="characterBody">
+      <!-- Brazo izquierdo (trasero al caminar) -->
+      <g id="armLeft" transform="translate(-11 -16)">
+        <!-- Manga bomber azul marino -->
+        <path d="M-2 0 L-5 15 L1 16 L3 2 Z" fill="#1d2d49" stroke="#0e1726" stroke-width="1"/>
+        <!-- Puño acanalado -->
+        <rect x="-5.2" y="14.5" width="6" height="3" rx="1" fill="#142036"/>
+        <!-- Mano -->
+        <path d="M-4.5 17.5 Q-5 21 -2.5 21.5 Q0 21.5 0 17.5 Z" fill="#cf9674" stroke="#5c3b28" stroke-width="0.8"/>
       </g>
 
-      <!-- Nariz proporcionada -->
-      <path d="M0.4 -2.8 L-0.4 1.8 C-0.5 2.8 0.3 3.4 1.3 3.3 C2.1 3.2 2.6 2.7 2.6 2.1" stroke="#8a5639" stroke-width="1.45" stroke-linecap="round" fill="none"/>
-
-      <!-- Barba completa con bigote bien recortados y perfilados -->
-      <path class="toon-hair-beard toon-outline-thin" d="M-12.2 -1.2 C-11.8 6.8 -7.5 13.8 0 14.4 C7.5 13.8 11.8 6.8 12.2 -1.2 L10.6 -1.2 C10.1 4.2 7.8 8.2 4.8 9.2 C4.5 6.8 3.2 5.4 0.3 5.4 C-2.6 5.4 -3.9 6.8 -4.2 9.2 C-7.2 8.2 -9.5 4.2 -10 -1.2 Z"/>
-      <!-- Bigote conectado y mosca bajo el labio -->
-      <path class="toon-hair-beard" d="M-4.6 6.6 C-3.2 4.9 -1.2 4.7 0.3 5.2 C1.8 4.7 3.8 4.9 5.2 6.6 C3.6 6.3 1.8 6.1 0.3 6.3 C-1.2 6.1 -3 6.3 -4.6 6.6 Z"/>
-      <ellipse class="toon-hair-beard" cx="0.3" cy="10.2" rx="2.1" ry="1.3"/>
-
-      <!-- Labios y expresión serena/amigable -->
-      <path d="M-2.8 7.5 C-1 8.6 1.6 8.6 3.4 7.5" stroke="#5e3224" stroke-width="1.45" stroke-linecap="round" fill="none"/>
-      <path d="M-1.8 8.2 C-0.4 8.9 1 8.9 2.4 8.2" stroke="#d99b7c" stroke-width="1" stroke-linecap="round" fill="none"/>
-    </g>
-
-    <!-- Brazo derecho / delantero con manga de bomber azul marino, puño elástico y mano articulada -->
-    <g id="charArmFront" transform="translate(7.5 -9.5)">
-      <path class="toon-bomber toon-outline-thin" d="M-3.5 -1.5 C0.5 -2.8 3.8 -0.8 4 2.5 L3.3 10.5 L-3.2 10.5 Z"/>
-      <g id="charForearmGroup" transform="translate(0.2 10)">
-        <path class="toon-bomber toon-outline-thin" d="M-3.1 0 L3.1 0 L2.6 8.2 L-2.6 8.2 Z"/>
-        <rect class="toon-bomber-rib toon-outline-thin" x="-2.7" y="7.7" width="5.4" height="2.4" rx=".8"/>
-        <!-- Mano expresiva (oculta parcialmente cuando se mete en el bolsillo en estado final) -->
-        <g id="charRightHand">
-          <path class="toon-skin toon-outline-thin" d="M-2.3 10 C-2.6 12.6 -1.1 14.8 1 14.5 C2.7 14.2 3.1 12 2.2 10 Z"/>
-          <circle id="charHandEmitter" cx="0.6" cy="12.5" r="2.2" fill="#00f0ff" opacity="0" filter="url(#hardGlow)"/>
+      <!-- Pierna izquierda -->
+      <g id="legLeft" transform="translate(-5 8)">
+        <!-- Muslo vaquero oscuro -->
+        <path id="thighLeft" d="M-3.5 0 L-4 15 L3 15 L3.5 0 Z" fill="#1b3142" stroke="#0e1b26" stroke-width="1"/>
+        <!-- Pantorrilla y zapatilla -->
+        <g id="calfLeft" transform="translate(-0.5 14)">
+          <path d="M-3.2 0 L-3 14 L2.8 14 L3.2 0 Z" fill="#1b3142" stroke="#0e1b26" stroke-width="1"/>
+          <!-- Zapatilla gris con suela blanca -->
+          <path d="M-3.5 14 L4.5 14 Q6.5 14 6.5 16.5 L-4 16.5 Z" fill="#5f6772" stroke="#1e242b" stroke-width="0.9"/>
+          <path d="M-4 16.5 L6.8 16.5 L6.8 18.2 L-4 18.2 Z" fill="#e5e7eb"/>
+          <!-- Cordones blancos -->
+          <line x1="0" y1="14.5" x2="2.5" y2="14.5" stroke="#ffffff" stroke-width="0.9"/>
+          <line x1="0.5" y1="15.5" x2="3" y2="15.5" stroke="#ffffff" stroke-width="0.9"/>
         </g>
       </g>
+
+      <!-- Pierna derecha -->
+      <g id="legRight" transform="translate(5 8)">
+        <!-- Muslo vaquero oscuro -->
+        <path id="thighRight" d="M-3.5 0 L-3 15 L4 15 L3.5 0 Z" fill="#223a4e" stroke="#0e1b26" stroke-width="1"/>
+        <!-- Pantorrilla y zapatilla -->
+        <g id="calfRight" transform="translate(0.5 14)">
+          <path d="M-3.2 0 L-2.8 14 L3 14 L3.2 0 Z" fill="#223a4e" stroke="#0e1b26" stroke-width="1"/>
+          <!-- Zapatilla gris con suela blanca -->
+          <path d="M-3.5 14 L4.8 14 Q6.8 14 6.8 16.5 L-4 16.5 Z" fill="#68717d" stroke="#1e242b" stroke-width="0.9"/>
+          <path d="M-4 16.5 L7 16.5 L7 18.2 L-4 18.2 Z" fill="#f3f4f6"/>
+          <!-- Cordones blancos -->
+          <line x1="0" y1="14.5" x2="2.5" y2="14.5" stroke="#ffffff" stroke-width="0.9"/>
+          <line x1="0.5" y1="15.5" x2="3" y2="15.5" stroke="#ffffff" stroke-width="0.9"/>
+        </g>
+      </g>
+
+      <!-- Torso: Camiseta gris + Cazadora Bomber Azul Marino abierta -->
+      <g id="torso" transform="translate(0 -18)">
+        <!-- Camiseta interior gris claro -->
+        <path d="M-7 1 L7 1 L8 26 L-8 26 Z" fill="#a6abb3" stroke="#4b525c" stroke-width="0.8"/>
+        <!-- Cuello camiseta -->
+        <path d="M-4 1 Q0 5 4 1" fill="none" stroke="#6b7280" stroke-width="1"/>
+        <!-- Panel izquierdo bomber azul marino -->
+        <path d="M-11 2 Q-6 0 -3.5 1 L-3.5 26.5 L-10.5 26.5 Q-12 14 -11 2 Z" fill="#243656" stroke="#10192b" stroke-width="1"/>
+        <!-- Panel derecho bomber azul marino -->
+        <path d="M11 2 Q6 0 3.5 1 L3.5 26.5 L10.5 26.5 Q12 14 11 2 Z" fill="#243656" stroke="#10192b" stroke-width="1"/>
+        <!-- Cremallera plateada vertical -->
+        <line x1="-3.5" y1="1.5" x2="-3.5" y2="26.5" stroke="#cbd5e1" stroke-width="1.1"/>
+        <line x1="3.5" y1="1.5" x2="3.5" y2="26.5" stroke="#cbd5e1" stroke-width="1.1"/>
+        <!-- Cuello bomber acanalado -->
+        <path d="M-7.5 1.5 Q0 -1.5 7.5 1.5 L6 3.5 Q0 1.5 -6 3.5 Z" fill="#18253d" stroke="#0d1524" stroke-width="0.8"/>
+        <!-- Cintura elástica bomber -->
+        <rect x="-10.5" y="24.5" width="7" height="2.4" rx="0.6" fill="#18253d"/>
+        <rect x="3.5" y="24.5" width="7" height="2.4" rx="0.6" fill="#18253d"/>
+        <!-- Bolsillo lateral bomber -->
+        <line x1="6.5" y1="16" x2="8.5" y2="21.5" stroke="#121c30" stroke-width="1.2" stroke-linecap="round"/>
+      </g>
+
+      <!-- Cabeza: Cabello rapado, barba completa y rostro fiel a 1000471648.jpg -->
+      <g id="head" transform="translate(0 -29)">
+        <!-- Cuello -->
+        <rect x="-3.5" y="7" width="7" height="5" fill="#c78d6b"/>
+        <!-- Orejas -->
+        <ellipse cx="-8.5" cy="1" rx="1.8" ry="3" fill="#cf9674" stroke="#5c3b28" stroke-width="0.8"/>
+        <ellipse cx="8.5" cy="1" rx="1.8" ry="3" fill="#cf9674" stroke="#5c3b28" stroke-width="0.8"/>
+        <!-- Cráneo / Rostro -->
+        <path d="M-8 -2 C-8 -11, 8 -11, 8 -2 C8 5, 5 10, 0 10 C-5 10, -8 5, -8 -2 Z" fill="#d9a07e" stroke="#5c3b28" stroke-width="0.9"/>
+        <!-- Cabello corto rapado -->
+        <path d="M-8 -2.5 C-8 -10.8, 8 -10.8, 8 -2.5 C7.5 -6.2, 4.5 -7.5, 0 -7.5 C-4.5 -7.5, -7.5 -6.2, -8 -2.5 Z" fill="#3b2b23"/>
+        <!-- Cejas definidas -->
+        <path d="M-5.5 -2.5 Q-3.2 -3.6 -1.5 -2.5" fill="none" stroke="#261a14" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M1.5 -2.5 Q3.2 -3.6 5.5 -2.5" fill="none" stroke="#261a14" stroke-width="1.3" stroke-linecap="round"/>
+        <!-- Ojos expresivos -->
+        <circle cx="-3.3" cy="-0.4" r="1.15" fill="#1c130e"/>
+        <circle cx="3.3" cy="-0.4" r="1.15" fill="#1c130e"/>
+        <circle cx="-3" cy="-0.7" r="0.35" fill="#ffffff"/>
+        <circle cx="3.6" cy="-0.7" r="0.35" fill="#ffffff"/>
+        <!-- Nariz -->
+        <path d="M0 -0.5 L-0.8 2.6 Q0 3.3 1 2.6" fill="none" stroke="#8c583a" stroke-width="0.9" stroke-linecap="round"/>
+        <!-- Barba y bigote recortados -->
+        <path d="M-7.8 0.5 C-7.8 6.5, -4.5 10.2, 0 10.2 C4.5 10.2, 7.8 6.5, 7.8 0.5 L6.4 0.5 C6.2 4.5, 3.8 7.6, 0 7.6 C-3.8 7.6, -6.2 4.5, -6.4 0.5 Z" fill="#36261e"/>
+        <!-- Bigote y perilla -->
+        <path d="M-3.8 4.6 Q0 3.4 3.8 4.6 L3.4 5.8 Q0 4.8 -3.4 5.8 Z" fill="#36261e"/>
+        <path d="M-1.5 6.4 L1.5 6.4 L1 8.5 L-1 8.5 Z" fill="#36261e"/>
+        <!-- Boca / leve sonrisa -->
+        <path d="M-2.2 5.6 Q0 6.5 2.2 5.6" fill="none" stroke="#a8644c" stroke-width="0.9" stroke-linecap="round"/>
+      </g>
+
+      <!-- Brazo derecho (delantero / animado o en bolsillo al finalizar) -->
+      <g id="armRight" transform="translate(11 -16)">
+        <path id="armRightSleeve" d="M-2 0 L1 16 L6 15 L3 0 Z" fill="#243656" stroke="#10192b" stroke-width="1"/>
+        <rect id="armRightCuff" x="0.8" y="14.5" width="5.5" height="3" rx="1" fill="#18253d"/>
+        <path id="armRightHand" d="M1.2 17.5 Q1 21.5 3.5 21.5 Q6 21 5.5 17.5 Z" fill="#d9a07e" stroke="#5c3b28" stroke-width="0.8"/>
+      </g>
+    </g>
+
+    <!-- Globo de diálogo flotante con emoji 💬 -->
+    <g id="speechBubble" transform="translate(0 -56)">
+      <rect id="bubbleBg" x="-92" y="-24" width="184" height="24" rx="12" fill="#071921" stroke="#00f0ff" stroke-width="1.2" filter="url(#cyanGlow)"/>
+      <polygon id="bubbleTail" points="-5,0 5,0 0,6" fill="#071921" stroke="#00f0ff" stroke-width="1.1"/>
+      <line x1="-4" y1="0" x2="4" y2="0" stroke="#071921" stroke-width="1.8"/>
+      <text id="bubbleText" x="0" y="-8.5" fill="#e6feff" font-size="9.5" font-weight="800" letter-spacing="0.4" text-anchor="middle">💬 Requiere Fase 01</text>
     </g>
   </g>
-</g>
-
-<!-- Globo flotante de dependencia sobre el personaje con emoji 💬 -->
-<g id="characterSpeech" transform="translate(270 412)" aria-live="assertive">
-  <rect id="speechBox" class="speech-box" x="-112" y="-17" width="224" height="30" rx="8"/>
-  <polygon id="speechTail" class="speech-tail" points="-6,13 6,13 0,21"/>
-  <text id="speechText" class="speech-text" x="0" y="-1.5">💬 Requiere Fase 02 · CLÚSTER PVE</text>
-</g>
-
-<!-- Ventana HUD central estilo diagrama de flujo superpuesta en (270, 480) -->
-<g id="flowHud" transform="translate(270 480)" aria-live="polite">
-  <rect class="hud-frame" x="-166" y="-102" width="332" height="204" rx="8"/>
-  <path class="hud-header-bg" d="M-158 -102 H158 A8 8 0 0 1 166 -94 V-56 H-166 V-94 A8 8 0 0 1 -158 -102 Z"/>
-  <line class="hud-divider" x1="-166" y1="-56" x2="166" y2="-56"/>
-
-  <!-- Esquinas técnicas HUD -->
-  <path class="hud-corner" d="M-166 -88 V-102 H-152"/>
-  <path class="hud-corner" d="M152 -102 H166 V-88"/>
-  <path class="hud-corner" d="M-166 88 V102 H-152"/>
-  <path class="hud-corner" d="M152 102 H166 V88"/>
-
-  <text id="hudKicker" class="hud-kicker" x="-148" y="-82">CICLO 01 · EJECUCIÓN DE SUB-PROCESOS</text>
-  <text id="hudTitle" class="hud-title" x="-148" y="-65">FASE 01 · PROXMOX VE</text>
-
-  <!-- Línea vertical de flujo que conecta los 3 sub-procesos -->
-  <line class="flow-track" x1="-138" y1="-26" x2="-138" y2="66"/>
-  <line id="flowSeg1" class="flow-segment" x1="-138" y1="-26" x2="-138" y2="20"/>
-  <line id="flowSeg2" class="flow-segment" x1="-138" y1="20" x2="-138" y2="66"/>
-
-  <!-- Sub-proceso 1 -->
-  <g id="stepRow0" class="step-row" transform="translate(0 -26)">
-    <circle class="step-node" cx="-138" cy="0" r="5.5"/>
-    <text id="stepBadge0" class="step-badge" x="-123" y="4">[ -- ]</text>
-    <text id="stepText0" class="step-text" x="-81" y="4">Instalación ISO Proxmox VE 8</text>
-  </g>
-
-  <!-- Sub-proceso 2 -->
-  <g id="stepRow1" class="step-row" transform="translate(0 20)">
-    <circle class="step-node" cx="-138" cy="0" r="5.5"/>
-    <text id="stepBadge1" class="step-badge" x="-123" y="4">[ -- ]</text>
-    <text id="stepText1" class="step-text" x="-81" y="4">Configuración Kernel KVM/QEMU</text>
-  </g>
-
-  <!-- Sub-proceso 3 -->
-  <g id="stepRow2" class="step-row" transform="translate(0 66)">
-    <circle class="step-node" cx="-138" cy="0" r="5.5"/>
-    <text id="stepBadge2" class="step-badge" x="-123" y="4">[ -- ]</text>
-    <text id="stepText2" class="step-text" x="-81" y="4">Repositorios Enterprise &amp; Suscripción</text>
-  </g>
-</g>
 </svg>
 
 <script>
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
-  const CENTER = { x: 270, y: 480 };
-  const STEP_DURATION = 0.85; // 0.85 segundos por sub-proceso
-  const CLOSE_HOLD = 0.35;    // Pausa breve con los 3 pasos en [ OK ] antes de cerrar el HUD
-  const INSPECT_HOLD = 1.6;   // Duración del aviso de dependencia con 💬 en el cúmulo bloqueado
-  const RETURN_TRAIL = 1.1;   // Tiempo adicional mostrando el globo 💬 al iniciar el retorno
-  const COMPLETE_HOLD = 3.2;  // Pausa en el centro (270, 480) mostrando "TODO DESPLEGADO"
 
-  // 8 fases exactas de despliegue Proxmox VE -> Citrix Virtual Apps and Desktops
-  const phases = [
+  // Definición real de las 8 fases de despliegue Proxmox VE + Citrix VDI
+  const PHASES = [
     {
-      x: 270, y: 175,
-      shortLabel: '01 · PROXMOX VE',
-      fullTitle: 'FASE 01 · PROXMOX VE',
-      lx: 0, ly: -46, subY: -34, anchor: 'middle',
+      id: '01 · PROXMOX VE',
+      short: 'PROXMOX VE',
+      pos: [270, 175],
       steps: [
-        'Instalación ISO Proxmox VE 8',
-        'Configuración Kernel KVM/QEMU',
-        'Repositorios Enterprise & Suscripción'
+        'Instalación Bare-Metal Debian/PVE',
+        'Configuración Kernel & IOMMU',
+        'Repositorios Enterprise & Certs'
       ]
     },
     {
-      x: 425, y: 295,
-      shortLabel: '02 · CLÚSTER PVE',
-      fullTitle: 'FASE 02 · CLÚSTER PVE',
-      lx: 0, ly: -46, subY: -34, anchor: 'middle',
+      id: '02 · CLÚSTER PVE',
+      short: 'CLÚSTER PVE',
+      pos: [415, 270],
       steps: [
-        'Creación Clúster pvecm',
-        'Enlace anillo Corosync dedicado',
-        'Quórum y reglas HA Fencing'
+        'Anillo Corosync & Quórum HA',
+        'Fencing Watchdog & Alta Disp.',
+        'Sincronización NTP & SSH Keys'
       ]
     },
     {
-      x: 445, y: 480,
-      shortLabel: '03 · REDES Y VLANS',
-      fullTitle: 'FASE 03 · REDES Y VLANS',
-      lx: 0, ly: -46, subY: -34, anchor: 'middle',
+      id: '03 · REDES Y VLANS',
+      short: 'REDES Y VLANS',
+      pos: [445, 480],
       steps: [
-        'Bonding LACP lacp-bond0',
-        'Bridge Linux vmbr0 VLAN-aware',
-        'Segmentación Tráfico Storage/VDI'
+        'LACP Bonding 10GbE (bond0)',
+        'Open vSwitch & Trunk VLANs',
+        'Segmentación Gestión / VDI / SAN'
       ]
     },
     {
-      x: 425, y: 665,
-      shortLabel: '04 · DATASTORES',
-      fullTitle: 'FASE 04 · DATASTORES',
-      lx: 0, ly: 44, subY: 56, anchor: 'middle',
+      id: '04 · DATASTORES',
+      short: 'DATASTORES',
+      pos: [415, 690],
       steps: [
         'Pool ZFS / Ceph RBD distribuido',
         'Montaje NFS/iSCSI ISO & Backups',
@@ -821,133 +471,102 @@ body{
       ]
     },
     {
-      x: 270, y: 785,
-      shortLabel: '05 · PLANTILLAS VM',
-      fullTitle: 'FASE 05 · PLANTILLAS VM',
-      lx: 0, ly: 44, subY: 56, anchor: 'middle',
+      id: '05 · PLANTILLAS VM',
+      short: 'PLANTILLAS VM',
+      pos: [270, 795],
       steps: [
         'Golden Image Windows Server / W11',
-        'Instalación VirtIO Drivers & QEMU Agent',
-        'Sellado Sysprep y conversión Template'
+        'VirtIO Drivers & QEMU Guest Agent',
+        'Sysprep & Conversión a Template'
       ]
     },
     {
-      x: 115, y: 665,
-      shortLabel: '06 · VMs CORE',
-      fullTitle: 'FASE 06 · VMs CORE',
-      lx: 0, ly: 44, subY: 56, anchor: 'middle',
+      id: '06 · VMs CORE',
+      short: 'VMs CORE',
+      pos: [125, 690],
       steps: [
-        'Despliegue Domain Controller & DNS',
-        'Provisioning SQL Server & File Server',
-        'Unión a dominio Active Directory'
+        'Despliegue Active Directory & DNS',
+        'Servidor SQL & Licencias Citrix',
+        'Políticas GPO & Certificados PKI'
       ]
     },
     {
-      x: 95, y: 480,
-      shortLabel: '07 · CITRIX INFRA',
-      fullTitle: 'FASE 07 · CITRIX INFRA',
-      lx: 0, ly: -46, subY: -34, anchor: 'middle',
+      id: '07 · CITRIX INFRA',
+      short: 'CITRIX INFRA',
+      pos: [95, 480],
       steps: [
-        'Citrix Delivery Controller & License',
-        'Configuración StoreFront & Director',
-        'Conexión Hosting Hypervisor Proxmox'
+        'Delivery Controllers (DDC) & Studio',
+        'StoreFront & Citrix Gateway ADC',
+        'Conexión Hosting Proxmox / MCS'
       ]
     },
     {
-      x: 115, y: 295,
-      shortLabel: '08 · ENTREGA VDI',
-      fullTitle: 'FASE 08 · ENTREGA VDI',
-      lx: 0, ly: -46, subY: -34, anchor: 'middle',
+      id: '08 · ENTREGA VDI',
+      short: 'ENTREGA VDI',
+      pos: [125, 270],
       steps: [
-        'Instalación VDA en máquinas destino',
+        'Instalación VDA en Master Image',
         'Creación Machine Catalogs (MCS)',
-        'Publicación Delivery Groups & NetScaler'
+        'Delivery Groups & Acceso Workspace'
       ]
     }
   ];
 
+  const CENTER = { x: 270, y: 480 };
+  const STEP_DURATION = 0.85; // 0.85 segundos por sub-proceso
+
+  // Referencias DOM
   const clusterLayer = document.getElementById('clusters');
   const linkLayer = document.getElementById('energyLinks');
-  const character = document.getElementById('engineerCharacter');
-  const charBodyRig = document.getElementById('charBodyRig');
-  const charLegFront = document.getElementById('charLegFront');
-  const charShinFront = document.getElementById('charShinFront');
-  const charLegBack = document.getElementById('charLegBack');
-  const charShinBack = document.getElementById('charShinBack');
-  const charArmFront = document.getElementById('charArmFront');
-  const charForearmGroup = document.getElementById('charForearmGroup');
-  const charRightHand = document.getElementById('charRightHand');
-  const charHandEmitter = document.getElementById('charHandEmitter');
-  const charArmBack = document.getElementById('charArmBack');
-  const charBackForearm = document.getElementById('charBackForearm');
-  const charHead = document.getElementById('charHead');
-  const charShadow = document.getElementById('charShadow');
-
-  const workBeamOuter = document.getElementById('workBeamOuter');
-  const workBeamSpark = document.getElementById('workBeamSpark');
-
-  const phaseStatus = document.getElementById('phaseStatus');
-  const phaseDetail = document.getElementById('phaseDetail');
-
-  // Referencias del globo flotante 💬 sobre el personaje
-  const characterSpeech = document.getElementById('characterSpeech');
-  const speechBox = document.getElementById('speechBox');
-  const speechTail = document.getElementById('speechTail');
-  const speechText = document.getElementById('speechText');
-
-  // Referencias del HUD central
-  const flowHud = document.getElementById('flowHud');
-  const hudKicker = document.getElementById('hudKicker');
+  const bannerMain = document.getElementById('bannerMain');
+  const bannerSub = document.getElementById('bannerSub');
+  const hudOverlay = document.getElementById('hudOverlay');
+  const hudCycle = document.getElementById('hudCycle');
   const hudTitle = document.getElementById('hudTitle');
-  const flowSeg1 = document.getElementById('flowSeg1');
-  const flowSeg2 = document.getElementById('flowSeg2');
-  const stepEls = [0, 1, 2].map(idx => ({
-    row: document.getElementById(`stepRow${idx}`),
-    badge: document.getElementById(`stepBadge${idx}`),
-    text: document.getElementById(`stepText${idx}`)
+  const flowTrackProgress = document.getElementById('flowTrackProgress');
+
+  const stepEls = [0, 1, 2].map(i => ({
+    dot: document.getElementById(`stepDot${i}`),
+    badge: document.getElementById(`stepBadge${i}`),
+    label: document.getElementById(`stepLabel${i}`)
   }));
 
-  const nodes = [];
-  const completedSet = new Set();
-  const links = new Set();
+  const charRoot = document.getElementById('characterRoot');
+  const charBody = document.getElementById('characterBody');
+  const workBeam = document.getElementById('workBeam');
+  const armLeft = document.getElementById('armLeft');
+  const armRight = document.getElementById('armRight');
+  const legLeft = document.getElementById('legLeft');
+  const calfLeft = document.getElementById('calfLeft');
+  const legRight = document.getElementById('legRight');
+  const calfRight = document.getElementById('calfRight');
 
-  let pos = { x: CENTER.x, y: CENTER.y };
-  let target = null;
-  let mode = 'idle'; // 'idle' | 'walk' | 'dwell' | 'inspectBlocked' | 'returnCenter' | 'completedCenter'
-  let routeIndex = 0;
-  let cycleCount = 1;
-  let lastTime = 0;
-  let walkPhase = 0;
-  let workPhase = 0;
-  let facingSign = 1; // +1 derecha, -1 izquierda
-  let dwell = 0;
-  let inspectTimer = 0;
-  let completeTimer = 0;
-  let speechTimer = 0;
-  let blockedNodeIndex = null;
-  let blockedReason = '';
-  let lastRenderedStep = -2;
-  let raf = 0;
+  const speechBubble = document.getElementById('speechBubble');
+  const bubbleBg = document.getElementById('bubbleBg');
+  const bubbleTail = document.getElementById('bubbleTail');
+  const bubbleText = document.getElementById('bubbleText');
 
   const make = (tag, attrs, parent) => {
-    const e = document.createElementNS(NS, tag);
-    Object.entries(attrs || {}).forEach(([k, v]) => e.setAttribute(k, v));
-    parent.appendChild(e);
-    return e;
+    const el = document.createElementNS(NS, tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => el.setAttribute(k, v));
+    if (parent) parent.appendChild(el);
+    return el;
   };
 
-  // Construcción de los 8 cúmulos y sus etiquetas técnicas nítidas
-  phases.forEach((p, i) => {
+  // Construcción de los 8 cúmulos
+  const nodes = [];
+  PHASES.forEach((phase, i) => {
+    const [x, y] = phase.pos;
     const g = make('g', {
       class: 'cluster',
-      transform: `translate(${p.x} ${p.y})`,
+      transform: `translate(${x} ${y})`,
       tabindex: '0',
       role: 'button',
-      'aria-label': p.fullTitle
+      'aria-label': phase.id
     }, clusterLayer);
 
     make('circle', { class: 'halo', r: 27 }, g);
-    make('circle', { class: 'ring', r: 18 }, g);
+    make('circle', { class: 'ring', r: 18.5 }, g);
     make('circle', { class: 'core', r: 6.5 }, g);
 
     const rays = [];
@@ -956,8 +575,7 @@ body{
       const a = (j * Math.PI) / 4;
       const ray = make('line', {
         class: 'satellite-ray',
-        x1: 0,
-        y1: 0,
+        x1: 0, y1: 0,
         x2: Math.cos(a) * 6.5,
         y2: Math.sin(a) * 6.5
       }, g);
@@ -965,201 +583,128 @@ body{
         class: 'satellite',
         cx: Math.cos(a) * 6.5,
         cy: Math.sin(a) * 6.5,
-        r: 2.1
+        r: 2
       }, g);
       rays.push(ray);
       satellites.push(dot);
     }
 
-    const label = make('text', {
-      class: 'cluster-label',
-      x: p.lx,
-      y: p.ly,
-      'text-anchor': p.anchor
+    // Posición de etiqueta adaptada para evitar desbordes laterales en 9:16
+    const labelY = y > 750 ? 44 : -38;
+    const titleEl = make('text', {
+      class: 'phase-title',
+      x: 0,
+      y: labelY
     }, g);
-    label.textContent = p.shortLabel;
+    titleEl.textContent = phase.id;
 
-    const subStatus = make('text', {
-      class: 'cluster-substatus',
-      x: p.lx,
-      y: p.subY,
-      'text-anchor': p.anchor
+    const statusEl = make('text', {
+      class: 'phase-status',
+      x: 0,
+      y: labelY + 11
     }, g);
-    subStatus.textContent = '';
 
-    const handleClusterSelect = (e) => {
+    g.addEventListener('click', (e) => {
       e.stopPropagation();
-      commandCharacterToCluster(i);
-    };
-    g.addEventListener('click', handleClusterSelect);
-    g.addEventListener('keydown', e => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        commandCharacterToCluster(i);
-      }
+      handleClusterClick(i);
     });
 
-    nodes.push({ g, x: p.x, y: p.y, satellites, rays, label, subStatus });
+    nodes.push({ g, x, y, satellites, rays, titleEl, statusEl });
   });
 
-  function updateTopStatus(title, subtitle, tone = 'lit') {
-    phaseStatus.textContent = title;
-    phaseDetail.textContent = subtitle;
-    phaseStatus.classList.remove('lit', 'warn', 'done');
-    phaseDetail.classList.remove('lit', 'warn', 'done');
-    if (tone === 'lit') {
-      phaseStatus.classList.add('lit');
-      phaseDetail.classList.add('lit');
-    } else if (tone === 'warn') {
-      phaseStatus.classList.add('warn');
-      phaseDetail.classList.add('warn');
-    } else if (tone === 'done') {
-      phaseStatus.classList.add('done');
-      phaseDetail.classList.add('done');
+  // Estado de la simulación
+  const completed = new Set();
+  const links = new Set();
+  let cycleCount = 1;
+  let pos = { x: CENTER.x, y: CENTER.y };
+  let facing = 1; // 1 = derecha, -1 = izquierda
+  let targetIndex = null;
+  let mode = 'idle'; // 'idle' | 'walk' | 'work' | 'blocked_pause' | 'return_center' | 'all_deployed'
+  let dwell = 0;
+  let walkPhase = 0;
+  let lastTime = 0;
+  let bubbleTimer = 0;
+  let blockedIndex = null;
+
+  function firstPending() {
+    for (let i = 0; i < PHASES.length; i++) {
+      if (!completed.has(i)) return i;
     }
+    return -1;
   }
 
-  // Gestión del globo flotante 💬 sobre el personaje manteniendo límites dentro del lienzo 540x960
-  function showCharacterSpeech(message, durationSec = 0, tone = 'warn') {
-    speechText.textContent = message;
-    const width = Math.max(166, Math.min(266, message.length * 6.6 + 34));
-    speechBox.setAttribute('x', (-width / 2).toFixed(1));
-    speechBox.setAttribute('width', width.toFixed(1));
-    characterSpeech.classList.toggle('success', tone === 'success');
-    characterSpeech.classList.add('visible');
-    character.classList.toggle('alert', tone === 'warn');
-    character.classList.toggle('complete', tone === 'success');
-    speechTimer = durationSec;
-    positionCharacterSpeech();
-  }
+  function showBubble(text, theme = 'amber', duration = 0) {
+    bubbleText.textContent = text;
+    const width = Math.max(156, text.length * 6.4 + 28);
+    bubbleBg.setAttribute('x', -width / 2);
+    bubbleBg.setAttribute('width', width);
 
-  function hideCharacterSpeech() {
-    characterSpeech.classList.remove('visible', 'success');
-    character.classList.remove('alert', 'complete');
-    speechTimer = 0;
-  }
-
-  function positionCharacterSpeech() {
-    if (!characterSpeech.classList.contains('visible')) return;
-    const halfW = parseFloat(speechBox.getAttribute('width')) / 2 || 112;
-    const margin = 12;
-    const clampedX = Math.max(halfW + margin, Math.min(540 - halfW - margin, pos.x));
-    const tailOffsetX = Math.max(-halfW + 14, Math.min(halfW - 14, pos.x - clampedX));
-
-    // Si el personaje está en la parte superior (p. ej. Fase 01 en y=175), colocar globo debajo de los pies
-    const placeBelow = pos.y < 165;
-    const yOffset = placeBelow ? 66 : -88;
-
-    if (placeBelow) {
-      speechBox.setAttribute('y', '-13');
-      speechText.setAttribute('y', '2.5');
-      speechTail.setAttribute('points', `${tailOffsetX - 6},-13 ${tailOffsetX + 6},-13 ${tailOffsetX},-21`);
+    if (theme === 'green') {
+      bubbleBg.setAttribute('stroke', '#4ade80');
+      bubbleTail.setAttribute('stroke', '#4ade80');
+      bubbleText.setAttribute('fill', '#dcfce7');
+    } else if (theme === 'cyan') {
+      bubbleBg.setAttribute('stroke', '#00f0ff');
+      bubbleTail.setAttribute('stroke', '#00f0ff');
+      bubbleText.setAttribute('fill', '#e0f2fe');
     } else {
-      speechBox.setAttribute('y', '-17');
-      speechText.setAttribute('y', '-1.5');
-      speechTail.setAttribute('points', `${tailOffsetX - 6},13 ${tailOffsetX + 6},13 ${tailOffsetX},21`);
+      bubbleBg.setAttribute('stroke', '#fbbf24');
+      bubbleTail.setAttribute('stroke', '#fbbf24');
+      bubbleText.setAttribute('fill', '#fef3c7');
     }
 
-    characterSpeech.setAttribute('transform', `translate(${clampedX.toFixed(1)} ${(pos.y + yOffset).toFixed(1)})`);
+    speechBubble.classList.add('visible');
+    bubbleTimer = duration;
   }
 
-  function clearBlockedState() {
-    if (blockedNodeIndex !== null) {
-      const idx = blockedNodeIndex;
-      nodes[idx].g.classList.remove('blocked');
-      if (completedSet.has(idx)) {
-        nodes[idx].subStatus.textContent = '[OK]';
-      } else {
-        nodes[idx].subStatus.textContent = '';
-      }
-      blockedNodeIndex = null;
-    }
+  function hideBubble() {
+    speechBubble.classList.remove('visible');
+    bubbleTimer = 0;
   }
 
-  // Control de la ventana HUD central estilo diagrama de flujo
-  function openFlowHud(phaseIdx) {
-    const p = phases[phaseIdx];
-    hudKicker.textContent = `CICLO ${String(cycleCount).padStart(2, '0')} · PROCESOS DE DESPLIEGUE`;
-    hudTitle.textContent = p.fullTitle;
-    p.steps.forEach((txt, idx) => {
-      stepEls[idx].text.textContent = txt;
-    });
-    lastRenderedStep = -2;
-    renderFlowStep(0);
-    flowHud.classList.add('visible');
-  }
+  function updateHud(phaseIndex, elapsed) {
+    const phase = PHASES[phaseIndex];
+    hudCycle.textContent = `CICLO ${String(cycleCount).padStart(2, '0')} · FLUJO DE DESPLIEGUE`;
+    hudTitle.textContent = phase.id;
 
-  function closeFlowHud() {
-    flowHud.classList.remove('visible');
-    lastRenderedStep = -2;
-  }
+    // Determinar estado de los 3 pasos (0.85s cada uno)
+    const activeStep = Math.min(2, Math.floor(elapsed / STEP_DURATION));
+    const progressRatio = Math.min(1, elapsed / (STEP_DURATION * 3));
+    flowTrackProgress.setAttribute('y2', -10 + 64 * progressRatio);
 
-  // activeStep: 0, 1, 2 (en ejecución [ >> ]), o 3 (todos completados [ OK ])
-  function renderFlowStep(activeStep) {
-    if (activeStep === lastRenderedStep) return;
-    lastRenderedStep = activeStep;
+    phase.steps.forEach((stepName, idx) => {
+      const el = stepEls[idx];
+      el.label.textContent = stepName;
 
-    stepEls.forEach((el, idx) => {
-      el.row.classList.remove('running', 'done');
-      if (idx < activeStep) {
-        el.row.classList.add('done');
+      if (elapsed >= (idx + 1) * STEP_DURATION) {
+        // Paso completado: [ OK ] verde brillante #4ade80
+        el.dot.setAttribute('fill', '#4ade80');
+        el.dot.setAttribute('stroke', '#bbf7d0');
+        el.badge.setAttribute('fill', '#4ade80');
         el.badge.textContent = '[ OK ]';
+        el.label.setAttribute('fill', '#e2f8ec');
       } else if (idx === activeStep) {
-        el.row.classList.add('running');
+        // Paso en ejecución: [ >> ] naranja
+        el.dot.setAttribute('fill', '#fb923c');
+        el.dot.setAttribute('stroke', '#fed7aa');
+        el.badge.setAttribute('fill', '#fb923c');
         el.badge.textContent = '[ >> ]';
+        el.label.setAttribute('fill', '#ffffff');
       } else {
+        // Paso pendiente: [ -- ] gris
+        el.dot.setAttribute('fill', '#091d24');
+        el.dot.setAttribute('stroke', '#476973');
+        el.badge.setAttribute('fill', '#6b858c');
         el.badge.textContent = '[ -- ]';
+        el.label.setAttribute('fill', '#7d9aa1');
       }
     });
-
-    flowSeg1.classList.remove('running', 'done');
-    flowSeg2.classList.remove('running', 'done');
-
-    if (activeStep === 1) {
-      flowSeg1.classList.add('running');
-    } else if (activeStep >= 2) {
-      flowSeg1.classList.add('done');
-    }
-
-    if (activeStep === 2) {
-      flowSeg2.classList.add('running');
-    } else if (activeStep >= 3) {
-      flowSeg2.classList.add('done');
-    }
-
-    if (target !== null && mode === 'dwell') {
-      const p = phases[target];
-      if (activeStep < 3) {
-        updateTopStatus(p.fullTitle, `${activeStep + 1}/3 · ${p.steps[activeStep].toUpperCase()}`, 'lit');
-      } else {
-        nodes[target].subStatus.textContent = '[OK]';
-        updateTopStatus(p.fullTitle, `3/3 · ${p.shortLabel} COMPLETADO`, 'lit');
-      }
-    }
-  }
-
-  function activateCluster(i) {
-    nodes[i].g.classList.add('active');
-  }
-
-  function markClusterCompleted(i) {
-    completedSet.add(i);
-    nodes[i].g.classList.remove('blocked');
-    nodes[i].g.classList.add('active', 'completed');
-    nodes[i].subStatus.textContent = '[OK]';
-  }
-
-  function setWorking(i, on) {
-    nodes[i].g.classList.toggle('working', on);
-    if (!on && !completedSet.has(i) && blockedNodeIndex !== i) {
-      nodes[i].subStatus.textContent = '';
-    }
   }
 
   function expandCluster(i, progress) {
     const n = nodes[i];
     const ease = 1 - Math.pow(1 - Math.max(0, Math.min(1, progress)), 3);
-    const radius = 6.5 + ease * 31;
+    const radius = 6.5 + ease * 26;
     n.satellites.forEach((dot, j) => {
       const a = (j * Math.PI) / 4;
       const dx = Math.cos(a) * radius;
@@ -1189,521 +734,332 @@ body{
     const key = `${from}-${to}`;
     if (links.has(key)) return;
     links.add(key);
-    const a = phases[from];
-    const b = phases[to];
+
+    const a = PHASES[from].pos;
+    const b = PHASES[to].pos;
     const group = make('g', {}, linkLayer);
-    make('line', { class: 'energy-base', x1: a.x, y1: a.y, x2: b.x, y2: b.y }, group);
-    make('line', { class: 'energy-pulse', x1: a.x, y1: a.y, x2: b.x, y2: b.y }, group);
+    make('line', { class: 'energy-base', x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, group);
+    make('line', { class: 'energy-pulse', x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, group);
   }
 
-  function clearCycleVisuals() {
-    completedSet.clear();
+  function markClusterCompleted(i) {
+    completed.add(i);
+    const n = nodes[i];
+    n.g.classList.remove('working', 'blocked');
+    n.g.classList.add('active');
+    n.statusEl.setAttribute('fill', '#4ade80');
+    n.statusEl.textContent = '[OK]';
+    collapseCluster(i);
+  }
+
+  function clearBlockedState() {
+    if (blockedIndex !== null) {
+      const prev = nodes[blockedIndex];
+      prev.g.classList.remove('blocked');
+      if (!completed.has(blockedIndex)) {
+        prev.statusEl.textContent = '';
+      }
+      blockedIndex = null;
+    }
+  }
+
+  function handleClusterClick(clickedIdx) {
+    if (mode === 'all_deployed') {
+      resetCycle();
+      return;
+    }
+
+    clearBlockedState();
+    hudOverlay.classList.remove('visible');
+    workBeam.setAttribute('opacity', '0');
+
+    if (targetIndex !== null) {
+      nodes[targetIndex].g.classList.remove('working');
+      collapseCluster(targetIndex);
+    }
+
+    targetIndex = clickedIdx;
+    mode = 'walk';
+    dwell = 0;
+    bannerMain.textContent = `DIRIGIENDO A ${PHASES[clickedIdx].short}`;
+  }
+
+  function completeCurrentAndAdvance() {
+    if (mode === 'all_deployed') {
+      resetCycle();
+      return;
+    }
+
+    // Si está caminando hacia un nodo bloqueado, redirigir directamente al pendiente real
+    const pending = firstPending();
+    if (pending === -1) return;
+
+    clearBlockedState();
+    hideBubble();
+    hudOverlay.classList.remove('visible');
+    workBeam.setAttribute('opacity', '0');
+
+    if (targetIndex !== null && targetIndex !== pending) {
+      nodes[targetIndex].g.classList.remove('working');
+      collapseCluster(targetIndex);
+    }
+
+    // Completar instantáneamente la fase pendiente actual
+    pos.x = PHASES[pending].pos[0];
+    pos.y = PHASES[pending].pos[1];
+    markClusterCompleted(pending);
+
+    const next = firstPending();
+    if (next !== -1) {
+      addEnergyLink(pending, next);
+      targetIndex = next;
+      mode = 'walk';
+      dwell = 0;
+      bannerMain.textContent = `FASE ${String(next + 1).padStart(2, '0')} · EN RUTA`;
+    } else {
+      // Cerrar anillo 08 -> 01 y volver al centro
+      addEnergyLink(pending, 0);
+      targetIndex = null;
+      mode = 'return_center';
+      dwell = 0;
+      bannerMain.textContent = 'RETORNANDO AL NÚCLEO CENTRAL';
+    }
+  }
+
+  function resetCycle() {
+    completed.clear();
     links.clear();
     linkLayer.replaceChildren();
     clearBlockedState();
+    hideBubble();
+    hudOverlay.classList.remove('visible');
+    workBeam.setAttribute('opacity', '0');
+
     nodes.forEach((n, i) => {
-      n.g.classList.remove('active', 'working', 'completed', 'blocked');
-      n.subStatus.textContent = '';
+      n.g.classList.remove('active', 'working', 'blocked');
+      n.statusEl.textContent = '';
       collapseCluster(i);
     });
-  }
 
-  // Devuelve el índice de la primera fase previa aún no completada (0..7)
-  function firstPending() {
-    let i = 0;
-    while (i < 8 && completedSet.has(i)) i++;
-    return i;
-  }
-
-  // Comprueba si la fase idx tiene todas sus fases previas (0..idx-1) completadas
-  function hasDependenciesMet(idx) {
-    for (let k = 0; k < idx; k++) {
-      if (!completedSet.has(k)) return false;
-    }
-    return true;
-  }
-
-  function enterDwellAt(idx) {
-    const dest = phases[idx];
-    pos.x = dest.x;
-    pos.y = dest.y;
-    mode = 'dwell';
+    cycleCount++;
+    bannerSub.textContent = `CICLO ${String(cycleCount).padStart(2, '0')} · PROXMOX VE + CITRIX VDI`;
+    targetIndex = 0;
+    mode = 'walk';
     dwell = 0;
-    workPhase = 0;
-    clearBlockedState();
-    hideCharacterSpeech();
-    activateCluster(idx);
-    setWorking(idx, true);
-    openFlowHud(idx);
+    bannerMain.textContent = `FASE 01 · ${PHASES[0].short}`;
   }
 
-  // Al llegar a un cúmulo futuro con dependencias pendientes o a uno ya completado:
-  // NO abre el HUD; muestra [BLOQUEADA] y el globo 💬 sobre el personaje durante ~1.6s
-  function enterBlockedInspection(idx) {
-    const dest = phases[idx];
-    pos.x = dest.x;
-    pos.y = dest.y;
-    mode = 'inspectBlocked';
-    inspectTimer = 0;
+  function animateCharacter(walking, working, relaxedCenter) {
+    if (relaxedCenter) {
+      // Pose frontal relajada fiel a la imagen adjunta (mano derecha en el bolsillo)
+      charBody.setAttribute('transform', 'scale(1, 1) translate(0, 0)');
+      legLeft.setAttribute('transform', 'translate(-5, 8) rotate(2)');
+      calfLeft.setAttribute('transform', 'translate(-0.5, 14) rotate(-2)');
+      legRight.setAttribute('transform', 'translate(5, 8) rotate(-3)');
+      calfRight.setAttribute('transform', 'translate(0.5, 14) rotate(3)');
+      armLeft.setAttribute('transform', 'translate(-11, -16) rotate(5)');
+      armRight.setAttribute('transform', 'translate(10, -16) rotate(14)');
+      workBeam.setAttribute('opacity', '0');
+      return;
+    }
 
-    clearBlockedState();
-    blockedNodeIndex = idx;
-    nodes[idx].g.classList.add('blocked');
+    const bob = walking ? Math.abs(Math.sin(walkPhase)) * -2.2 : 0;
+    charBody.setAttribute('transform', `scale(${facing}, 1) translate(0, ${bob.toFixed(2)})`);
 
-    const pendingIdx = firstPending();
-    if (completedSet.has(idx)) {
-      blockedReason = '💬 Fase ya completada';
-      nodes[idx].subStatus.textContent = '[OK]';
-      updateTopStatus(
-        `${phases[idx].fullTitle} · YA COMPLETADA`,
-        `RETORNANDO A ${phases[pendingIdx].shortLabel}`,
-        'warn'
-      );
+    if (walking) {
+      const swing = Math.sin(walkPhase) * 24;
+      const kneeL = Math.max(0, -Math.sin(walkPhase)) * 22;
+      const kneeR = Math.max(0, Math.sin(walkPhase)) * 22;
+
+      legLeft.setAttribute('transform', `translate(-4, 8) rotate(${swing.toFixed(1)})`);
+      calfLeft.setAttribute('transform', `translate(-0.5, 14) rotate(${kneeL.toFixed(1)})`);
+
+      legRight.setAttribute('transform', `translate(4, 8) rotate(${(-swing).toFixed(1)})`);
+      calfRight.setAttribute('transform', `translate(0.5, 14) rotate(${kneeR.toFixed(1)})`);
+
+      armLeft.setAttribute('transform', `translate(-10, -16) rotate(${(-swing * 0.75).toFixed(1)})`);
+      armRight.setAttribute('transform', `translate(10, -16) rotate(${(swing * 0.75).toFixed(1)})`);
+      workBeam.setAttribute('opacity', '0');
+    } else if (working) {
+      // Postura de trabajo desplegando el nodo con brazo elevado
+      legLeft.setAttribute('transform', 'translate(-4.5, 8) rotate(3)');
+      calfLeft.setAttribute('transform', 'translate(-0.5, 14) rotate(-3)');
+      legRight.setAttribute('transform', 'translate(4.5, 8) rotate(-3)');
+      calfRight.setAttribute('transform', 'translate(0.5, 14) rotate(3)');
+
+      armLeft.setAttribute('transform', 'translate(-10, -16) rotate(8)');
+      armRight.setAttribute('transform', 'translate(10, -16) rotate(-42)');
+      workBeam.setAttribute('opacity', '1');
+      workBeam.setAttribute('transform', `scale(${facing}, 1)`);
     } else {
-      blockedReason = `💬 Requiere Fase ${phases[pendingIdx].shortLabel}`;
-      nodes[idx].subStatus.textContent = '[BLOQUEADA]';
-      updateTopStatus(
-        `DEPENDENCIA PENDIENTE · ${phases[idx].shortLabel}`,
-        `FALTA FINALIZAR ${phases[pendingIdx].shortLabel}`,
-        'warn'
-      );
+      legLeft.setAttribute('transform', 'translate(-4.5, 8) rotate(0)');
+      calfLeft.setAttribute('transform', 'translate(-0.5, 14) rotate(0)');
+      legRight.setAttribute('transform', 'translate(4.5, 8) rotate(0)');
+      calfRight.setAttribute('transform', 'translate(0.5, 14) rotate(0)');
+      armLeft.setAttribute('transform', 'translate(-10, -16) rotate(4)');
+      armRight.setAttribute('transform', 'translate(10, -16) rotate(-4)');
+      workBeam.setAttribute('opacity', '0');
     }
-
-    showCharacterSpeech(blockedReason, 0, 'warn');
-  }
-
-  // Ordena al personaje ir a cualquier cúmulo clicado/tocado por el usuario
-  function commandCharacterToCluster(idx) {
-    if (raf) cancelAnimationFrame(raf);
-    raf = 0;
-
-    closeFlowHud();
-    clearBlockedState();
-    hideCharacterSpeech();
-
-    if (target !== null) {
-      setWorking(target, false);
-      collapseCluster(target);
-    }
-
-    target = idx;
-    mode = 'walk';
-    dwell = 0;
-    inspectTimer = 0;
-    lastTime = 0;
-
-    const pendingIdx = firstPending();
-    if (idx === pendingIdx) {
-      updateTopStatus(
-        phases[idx].fullTitle,
-        `CICLO ${String(cycleCount).padStart(2, '0')} · DESPLAZANDO A NODO ${String(idx + 1).padStart(2, '0')} / 08`,
-        'lit'
-      );
-    } else {
-      updateTopStatus(
-        `INSPECCIONANDO ${phases[idx].shortLabel}`,
-        `VERIFICANDO DEPENDENCIAS PREVIAS...`,
-        'warn'
-      );
-    }
-
-    requestFrame();
-  }
-
-  function startInfiniteLoop() {
-    if (raf) cancelAnimationFrame(raf);
-    raf = 0;
-    closeFlowHud();
-    clearBlockedState();
-    hideCharacterSpeech();
-
-    if (completedSet.size >= 8) {
-      cycleCount++;
-      clearCycleVisuals();
-    }
-    routeIndex = firstPending();
-    if (routeIndex >= 8) routeIndex = 0;
-    target = routeIndex;
-    mode = 'walk';
-    dwell = 0;
-    inspectTimer = 0;
-    lastTime = 0;
-    updateTopStatus(
-      phases[routeIndex].fullTitle,
-      `CICLO ${String(cycleCount).padStart(2, '0')} · INICIANDO DESPLIEGUE 01 / 08`,
-      'lit'
-    );
-    requestFrame();
-  }
-
-  function enterCompletedCenter() {
-    pos.x = CENTER.x;
-    pos.y = CENTER.y;
-    target = null;
-    mode = 'completedCenter';
-    completeTimer = 0;
-    facingSign = 1;
-    updateTopStatus(
-      'TODO DESPLEGADO',
-      `CICLO ${String(cycleCount).padStart(2, '0')} · PROXMOX VE + CITRIX VDI 08 / 08 [OK]`,
-      'done'
-    );
-    showCharacterSpeech('💬 TODO DESPLEGADO', 0, 'success');
-  }
-
-  function finishCurrentPhaseAndAdvance(completed) {
-    setWorking(completed, false);
-    collapseCluster(completed);
-    closeFlowHud();
-    markClusterCompleted(completed);
-
-    const nextIdx = firstPending();
-
-    if (nextIdx >= 8) {
-      // Cierra el enlace final 08 -> 01 y ordena al personaje volver al centro (270, 480)
-      addEnergyLink(completed, 0);
-      target = null;
-      mode = 'returnCenter';
-      dwell = 0;
-      updateTopStatus(
-        'DESPLIEGUE COMPLETADO · 08 / 08',
-        'RETORNANDO AL NÚCLEO CENTRAL...',
-        'done'
-      );
-      return;
-    }
-
-    // Línea cian permanente hacia la siguiente fase
-    addEnergyLink(completed, nextIdx);
-
-    routeIndex = nextIdx;
-    target = nextIdx;
-    mode = 'walk';
-    dwell = 0;
-    updateTopStatus(
-      phases[nextIdx].fullTitle,
-      `CICLO ${String(cycleCount).padStart(2, '0')} · SIGUIENTE: ${phases[nextIdx].shortLabel}`,
-      'lit'
-    );
-  }
-
-  // Acción tecla Espacio: inicia si está en pausa, completa inspección bloqueada o completa fase activa
-  function handleSpaceAction() {
-    if (mode === 'idle') {
-      startInfiniteLoop();
-      return;
-    }
-
-    if (mode === 'inspectBlocked') {
-      const pendingIdx = firstPending();
-      clearBlockedState();
-      showCharacterSpeech(blockedReason, RETURN_TRAIL, 'warn');
-      routeIndex = pendingIdx;
-      target = pendingIdx;
-      mode = 'walk';
-      inspectTimer = 0;
-      updateTopStatus(
-        phases[pendingIdx].fullTitle,
-        `REGRESANDO A FASE PENDIENTE · ${phases[pendingIdx].shortLabel}`,
-        'warn'
-      );
-      return;
-    }
-
-    if (mode === 'returnCenter') {
-      enterCompletedCenter();
-      return;
-    }
-
-    if (mode === 'completedCenter') {
-      cycleCount++;
-      clearCycleVisuals();
-      startInfiniteLoop();
-      return;
-    }
-
-    if (target !== null && mode === 'walk') {
-      if (hasDependenciesMet(target) && !completedSet.has(target)) {
-        enterDwellAt(target);
-      } else {
-        enterBlockedInspection(target);
-      }
-      return;
-    }
-
-    if (target !== null && mode === 'dwell') {
-      finishCurrentPhaseAndAdvance(target);
-    }
-  }
-
-  function requestFrame() {
-    raf = requestAnimationFrame(tick);
   }
 
   function tick(t) {
     const dt = lastTime ? Math.min((t - lastTime) / 1000, 0.05) : 0;
     lastTime = t;
-    const walking = mode === 'walk' || mode === 'returnCenter';
-    const working = mode === 'dwell';
 
-    if (walking) {
-      walkPhase += dt * 12.5;
-    } else if (working) {
-      workPhase += dt * 7.5;
-    } else {
-      workPhase += dt * 2.2;
-    }
-
-    // Temporizador de visibilidad del globo 💬 durante el retorno del personaje
-    if (speechTimer > 0) {
-      speechTimer -= dt;
-      if (speechTimer <= 0) {
-        hideCharacterSpeech();
+    if (bubbleTimer > 0) {
+      bubbleTimer -= dt;
+      if (bubbleTimer <= 0 && mode !== 'all_deployed' && mode !== 'blocked_pause') {
+        hideBubble();
       }
     }
 
-    let stepDx = 0;
-    if (mode === 'returnCenter') {
-      const dx = CENTER.x - pos.x;
-      const dy = CENTER.y - pos.y;
+    if (mode === 'walk' && targetIndex !== null) {
+      walkPhase += dt * 11;
+      const dest = PHASES[targetIndex].pos;
+      const dx = dest[0] - pos.x;
+      const dy = dest[1] - pos.y;
       const dist = Math.hypot(dx, dy);
-      const speed = 165;
+
+      if (Math.abs(dx) > 1.5) {
+        facing = dx >= 0 ? 1 : -1;
+      }
+
+      const speed = 135;
       const step = Math.min(dist, speed * dt);
-      stepDx = dx;
 
       if (dist < 4) {
-        enterCompletedCenter();
+        pos.x = dest[0];
+        pos.y = dest[1];
+
+        const pending = firstPending();
+        if (completed.has(targetIndex)) {
+          // Fase ya completada
+          showBubble('💬 Fase ya completada', 'cyan', 1.7);
+          mode = 'blocked_pause';
+          dwell = 0;
+        } else if (targetIndex !== pending) {
+          // Dependencia incumplida: falta una fase anterior
+          blockedIndex = targetIndex;
+          const n = nodes[blockedIndex];
+          n.g.classList.add('blocked');
+          n.statusEl.setAttribute('fill', '#fbbf24');
+          n.statusEl.textContent = '[BLOQUEADA]';
+          showBubble(`💬 Requiere Fase ${PHASES[pending].id}`, 'amber', 2.4);
+          bannerMain.textContent = `DEPENDENCIA · FALTA FASE ${String(pending + 1).padStart(2, '0')}`;
+          mode = 'blocked_pause';
+          dwell = 0;
+        } else {
+          // Fase válida en secuencia: iniciar trabajo + HUD
+          mode = 'work';
+          dwell = 0;
+          nodes[targetIndex].g.classList.add('working');
+          bannerMain.textContent = `DESPLEGANDO ${PHASES[targetIndex].id}`;
+          updateHud(targetIndex, 0);
+          hudOverlay.classList.add('visible');
+        }
       } else {
         pos.x += (dx / dist) * step;
         pos.y += (dy / dist) * step;
       }
-    } else if (mode === 'completedCenter') {
-      completeTimer += dt;
-      if (completeTimer >= COMPLETE_HOLD) {
-        cycleCount++;
-        clearCycleVisuals();
-        startInfiniteLoop();
-      }
-    } else if (target !== null) {
-      const dest = phases[target];
-      const dx = dest.x - pos.x;
-      const dy = dest.y - pos.y;
-      const dist = Math.hypot(dx, dy);
-      stepDx = dx;
-
-      if (mode === 'walk') {
-        const speed = 165;
-        const step = Math.min(dist, speed * dt);
-        if (dist < 4) {
-          // Validación estricta de dependencias al llegar al cúmulo destino
-          if (hasDependenciesMet(target) && !completedSet.has(target)) {
-            enterDwellAt(target);
-          } else {
-            enterBlockedInspection(target);
-          }
-        } else {
-          pos.x += (dx / dist) * step;
-          pos.y += (dy / dist) * step;
-        }
-      } else if (mode === 'inspectBlocked') {
-        inspectTimer += dt;
-        if (inspectTimer >= INSPECT_HOLD) {
-          const pendingIdx = firstPending();
-          clearBlockedState();
-          // Mantiene el globo 💬 brevemente mientras el personaje gira y regresa
-          showCharacterSpeech(blockedReason, RETURN_TRAIL, 'warn');
-          routeIndex = pendingIdx;
-          target = pendingIdx;
+    } else if (mode === 'blocked_pause') {
+      dwell += dt;
+      if (dwell >= 1.5) {
+        clearBlockedState();
+        const pending = firstPending();
+        if (pending !== -1) {
+          targetIndex = pending;
           mode = 'walk';
-          inspectTimer = 0;
-          updateTopStatus(
-            phases[pendingIdx].fullTitle,
-            `REGRESANDO A FASE PENDIENTE · ${phases[pendingIdx].shortLabel}`,
-            'warn'
-          );
-        }
-      } else if (mode === 'dwell') {
-        dwell += dt;
-        const totalDwell = STEP_DURATION * 3 + CLOSE_HOLD;
-        expandCluster(target, dwell / (STEP_DURATION * 3));
-
-        // Secuencia cada 0.85s: 0 ([>>]), 1 ([>>]), 2 ([>>]), 3 (todos [OK])
-        const stepIndex = Math.min(3, Math.floor(dwell / STEP_DURATION));
-        renderFlowStep(stepIndex);
-
-        if (dwell >= totalDwell) {
-          finishCurrentPhaseAndAdvance(target);
+          dwell = 0;
+          bannerMain.textContent = `VOLVIENDO A ${PHASES[pending].id}`;
+        } else {
+          targetIndex = null;
+          mode = 'return_center';
+          dwell = 0;
         }
       }
-    }
+    } else if (mode === 'work' && targetIndex !== null) {
+      dwell += dt;
+      const totalWorkTime = STEP_DURATION * 3; // 2.55s (3 pasos × 0.85s)
+      expandCluster(targetIndex, dwell / totalWorkTime);
+      updateHud(targetIndex, dwell);
 
-    // Orientación horizontal suave según dirección del desplazamiento
-    if (Math.abs(stepDx) > 0.6) {
-      facingSign = stepDx >= 0 ? 1 : -1;
-    }
+      if (dwell >= totalWorkTime + 0.25) {
+        const finished = targetIndex;
+        hudOverlay.classList.remove('visible');
+        markClusterCompleted(finished);
 
-    character.setAttribute('transform', `translate(${pos.x.toFixed(1)} ${pos.y.toFixed(1)})`);
-    positionCharacterSpeech();
-    animateCharacter(walking, working);
-    updateWorkBeam(working);
-    raf = requestAnimationFrame(tick);
-  }
-
-  // Proyecta un pulso/haz cian desde la mano derecha elevada hacia el núcleo del cúmulo activo
-  function updateWorkBeam(working) {
-    if (working && target !== null) {
-      const dest = phases[target];
-      const handX = pos.x + facingSign * 17;
-      const handY = pos.y - 22;
-      workBeamOuter.setAttribute('x1', handX.toFixed(1));
-      workBeamOuter.setAttribute('y1', handY.toFixed(1));
-      workBeamOuter.setAttribute('x2', dest.x.toFixed(1));
-      workBeamOuter.setAttribute('y2', dest.y.toFixed(1));
-      workBeamOuter.classList.add('active');
-
-      workBeamSpark.setAttribute('cx', handX.toFixed(1));
-      workBeamSpark.setAttribute('cy', handY.toFixed(1));
-      workBeamSpark.setAttribute('opacity', '0.95');
-      charHandEmitter.setAttribute('opacity', '0.9');
-    } else {
-      workBeamOuter.classList.remove('active');
-      workBeamSpark.setAttribute('opacity', '0');
-      charHandEmitter.setAttribute('opacity', '0');
-    }
-  }
-
-  // Animación humana articulada: marcha bípeda, trabajo con pulso cian, bloqueo y pose final con mano en bolsillo
-  function animateCharacter(walking, working) {
-    let bobY = 0;
-    let bodyTilt = 0;
-    let frontLegRot = 0;
-    let frontShinRot = 0;
-    let backLegRot = 0;
-    let backShinRot = 0;
-    let frontArmRot = 0;
-    let forearmRot = 0;
-    let backArmRot = 0;
-    let backForearmRot = 0;
-    let headTilt = 0;
-    let shadowScaleX = 1;
-    let pocketPose = false;
-
-    if (walking) {
-      const s = Math.sin(walkPhase);
-      const c = Math.cos(walkPhase);
-      const absSin = Math.abs(s);
-
-      bobY = -absSin * 4.2;
-      bodyTilt = facingSign * (5.5 + c * 2.2);
-      frontLegRot = s * 32;
-      frontShinRot = Math.max(0, -s) * 26;
-      backLegRot = -s * 32;
-      backShinRot = Math.max(0, s) * 26;
-      frontArmRot = -s * 28;
-      forearmRot = -Math.max(0, -s) * 20 - 5;
-      backArmRot = s * 26;
-      backForearmRot = -Math.max(0, s) * 18 - 4;
-      headTilt = -facingSign * (2 + absSin * 1.8);
-      shadowScaleX = 1 - absSin * 0.16;
-    } else if (working) {
-      // Postura erguida junto al nodo activo elevando la mano derecha para proyectar el pulso cian
-      const wSin = Math.sin(workPhase);
-      const wCos = Math.cos(workPhase);
-
-      if (target !== null) {
-        const dx = phases[target].x - pos.x;
-        if (Math.abs(dx) > 1) {
-          facingSign = dx >= 0 ? 1 : -1;
+        const next = firstPending();
+        if (next !== -1) {
+          addEnergyLink(finished, next);
+          targetIndex = next;
+          mode = 'walk';
+          dwell = 0;
+          bannerMain.textContent = `FASE ${String(next + 1).padStart(2, '0')} · ${PHASES[next].short}`;
+        } else {
+          // Cerrar el octógono y regresar al centro
+          addEnergyLink(finished, 0);
+          targetIndex = null;
+          mode = 'return_center';
+          dwell = 0;
+          bannerMain.textContent = 'FINALIZANDO · RETORNANDO AL CENTRO';
         }
       }
+    } else if (mode === 'return_center') {
+      walkPhase += dt * 11;
+      const dx = CENTER.x - pos.x;
+      const dy = CENTER.y - pos.y;
+      const dist = Math.hypot(dx, dy);
 
-      bobY = -Math.abs(wSin) * 1.6;
-      bodyTilt = facingSign * 2;
-      frontLegRot = -4;
-      frontShinRot = 4;
-      backLegRot = 5;
-      backShinRot = 0;
-      // Eleva el brazo delantero/derecho apuntando al núcleo del cúmulo
-      frontArmRot = -76 + wSin * 7;
-      forearmRot = -26 + wCos * 8;
-      backArmRot = 12 - wSin * 6;
-      backForearmRot = -10;
-      headTilt = facingSign * (-4 + wCos * 3.5);
-      shadowScaleX = 1.05;
-    } else if (mode === 'inspectBlocked') {
-      // Gira hacia el usuario con expresión atenta mostrando el globo 💬
-      const alertWave = Math.sin(workPhase * 1.4);
-      facingSign = 1;
-      bobY = -Math.abs(alertWave) * 1.5;
-      bodyTilt = 0;
-      frontLegRot = -4;
-      backLegRot = 4;
-      frontArmRot = -28 + alertWave * 8;
-      forearmRot = -34;
-      backArmRot = 18;
-      backForearmRot = -16;
-      headTilt = alertWave * 4.5;
-      shadowScaleX = 1.02;
-    } else {
-      // Reposo o finalización en el centro (270, 480): mirada frontal relajada con mano derecha en el bolsillo
-      const idleWave = Math.sin(workPhase);
-      const isComplete = mode === 'completedCenter' || mode === 'idle';
-      facingSign = 1;
-      pocketPose = isComplete;
-      bobY = idleWave * 1.1;
-      bodyTilt = 0;
-      frontLegRot = -4;
-      backLegRot = 4;
-      if (pocketPose) {
-        // Pose fiel a la foto: codo flexionado y mano derecha descansando dentro del bolsillo de la bomber
-        frontArmRot = 18;
-        forearmRot = 44;
-        backArmRot = 6 + idleWave * 2;
-        backForearmRot = -8;
+      if (Math.abs(dx) > 1.5) {
+        facing = dx >= 0 ? 1 : -1;
+      }
+
+      const speed = 135;
+      const step = Math.min(dist, speed * dt);
+
+      if (dist < 3.5) {
+        pos.x = CENTER.x;
+        pos.y = CENTER.y;
+        facing = 1;
+        mode = 'all_deployed';
+        dwell = 0;
+        bannerMain.textContent = 'TODO DESPLEGADO';
+        showBubble('💬 TODO DESPLEGADO', 'green', 3.4);
       } else {
-        frontArmRot = idleWave * 4;
-        forearmRot = -4;
-        backArmRot = -idleWave * 4;
-        backForearmRot = -4;
+        pos.x += (dx / dist) * step;
+        pos.y += (dy / dist) * step;
       }
-      headTilt = idleWave * 1.6;
-      shadowScaleX = 1;
+    } else if (mode === 'all_deployed') {
+      dwell += dt;
+      if (dwell >= 3.4) {
+        resetCycle();
+      }
     }
 
-    charRightHand.setAttribute('opacity', pocketPose ? '0.15' : '1');
-    charBodyRig.setAttribute('transform', `translate(0 ${bobY.toFixed(2)}) scale(${facingSign} 1) rotate(${bodyTilt.toFixed(2)})`);
-    charLegFront.setAttribute('transform', `translate(3 10) rotate(${frontLegRot.toFixed(2)}) translate(-3 -10)`);
-    charShinFront.setAttribute('transform', `translate(3 21.5) rotate(${frontShinRot.toFixed(2)})`);
-    charLegBack.setAttribute('transform', `translate(-5 10) rotate(${backLegRot.toFixed(2)}) translate(5 -10)`);
-    charShinBack.setAttribute('transform', `translate(-5.2 21.5) rotate(${backShinRot.toFixed(2)})`);
-    charArmFront.setAttribute('transform', `translate(7.5 -9.5) rotate(${frontArmRot.toFixed(2)})`);
-    charForearmGroup.setAttribute('transform', `translate(0.2 10) rotate(${forearmRot.toFixed(2)})`);
-    charArmBack.setAttribute('transform', `translate(-6 -8) rotate(${backArmRot.toFixed(2)})`);
-    charBackForearm.setAttribute('transform', `translate(-1 9.5) rotate(${backForearmRot.toFixed(2)})`);
-    charHead.setAttribute('transform', `translate(0.5 -32) rotate(${headTilt.toFixed(2)})`);
-    charShadow.setAttribute('transform', `scale(${shadowScaleX.toFixed(3)} 1)`);
+    charRoot.setAttribute('transform', `translate(${pos.x.toFixed(1)} ${pos.y.toFixed(1)})`);
+    animateCharacter(
+      mode === 'walk' || mode === 'return_center',
+      mode === 'work',
+      mode === 'all_deployed'
+    );
+
+    requestAnimationFrame(tick);
   }
 
-  // Control por teclado (Espacio) y toque/clic en el fondo para avanzar
-  document.addEventListener('keydown', e => {
+  // Controles de teclado (Espacio = Fase y avanzar)
+  document.addEventListener('keydown', (e) => {
     if (e.code === 'Space') {
       e.preventDefault();
-      if (!e.repeat) {
-        handleSpaceAction();
-      }
+      if (!e.repeat) completeCurrentAndAdvance();
     }
   });
 
-  document.getElementById('scene').addEventListener('click', () => {
-    handleSpaceAction();
-  });
-
-  // Render inicial e inicio automático de los ciclos en bucle infinito al cargar (350ms)
-  animateCharacter(false, false);
+  // Inicio automático en bucle continuo
   setTimeout(() => {
-    if (mode === 'idle') {
-      startInfiniteLoop();
-    }
+    targetIndex = 0;
+    mode = 'walk';
+    bannerMain.textContent = `FASE 01 · ${PHASES[0].short}`;
+    requestAnimationFrame(tick);
   }, 350);
 })();
 </script>
